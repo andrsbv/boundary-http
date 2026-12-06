@@ -22,6 +22,8 @@ The churn test accepts a correctly framed 503 while bounded file work is saturat
 
 [GitHub Actions](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml) runs the full suite with GCC and Clang on Ubuntu 24.04, a benchmark correctness smoke check for each compiler, and a separate AddressSanitizer/UndefinedBehaviorSanitizer build. Read each run's outcome; workflow configuration alone is not evidence that a run passed.
 
+The [first complete verification run](https://github.com/andrsbv/boundary-http/actions/runs/47625854719) passed all three jobs for source commit [`8b182fc`](https://github.com/andrsbv/boundary-http/commit/8b182fc48307e9b63b9bd21b68fadad5fad0e618): GCC, Clang and the sanitizer build. Each ran the 51 core checks, 10,000 seeded smoke inputs and 24 socket tests. The sanitizer job ran with default Linux leak detection, without the local `detect_leaks=0` override. Both compiler jobs also passed the 100-request benchmark correctness smoke check.
+
 ## Recorded benchmark
 
 [benchmark.json](benchmark.json) contains the measured result and the tested binary's SHA-256. The optimized binary was rebuilt after the sanitizer run.
