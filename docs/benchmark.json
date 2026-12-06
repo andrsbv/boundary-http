@@ -1,0 +1,24 @@
+{
+  "experiment": "loopback, one GET per TCP connection, 25 warmups, verified payloads",
+  "requests": 1000,
+  "concurrency": 16,
+  "payload_bytes": 4096,
+  "server_workers": 4,
+  "server_max_pending": 128,
+  "elapsed_seconds": 0.457093,
+  "requests_per_second": 2187.74,
+  "latency_ms": {
+    "p50": 6.152,
+    "p95": 14.824,
+    "max": 32.088
+  },
+  "environment": {
+    "system": "Linux",
+    "kernel": "6.18.64",
+    "architecture": "x86_64",
+    "python": "3.12.16",
+    "visible_logical_cpus": 9
+  },
+  "binary_sha256": "32d1dd15b03f733fa8301962d7691c25e77854895665fa779e15f8e839c4da45",
+  "limits": "Shared execution environment. Python client and loopback affect results; no TLS, keep-alive, remote network or competing-server comparison. Not production capacity."
+}
