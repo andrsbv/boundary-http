@@ -8,10 +8,11 @@
   let budget = 10000, limit;
   const int = n => n.toLocaleString('en-US');
   const ms = us => Number((us/1000).toFixed(4)) + ' ms';
-  const pct = (n,total) => n && n < total && n/total > .9995 ? '>99.9%' :
-    n && n/total < .0005 ? '<0.1%' : (100*n/total).toFixed(1) + '%';
+  const pct = (n,total) => n && n < total && n/total >= .9995 ? '>99.9%' :
+    n && n/total <= .0005 ? '<0.1%' : (100*n/total).toFixed(1) + '%';
 
   function update(us) {
+    $('error').textContent='';
     budget = Math.min(limit, Math.max(0, Math.round(us)));
     $('budget').value = budget;
     $('budget').setAttribute('aria-valuetext', ms(budget));
@@ -25,7 +26,7 @@
       controls[i].over.textContent = int(run.n-count)+' / '+int(run.n);
       return int(run.n-count);
     });
-    $('summary').textContent = 'Over ' + ms(budget) + '  ·  A  ' + late[0] + '   /   B  ' + late[1];
+    $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
   }
 
   function rescale() {
@@ -52,6 +53,7 @@
       }
       $('curve'+i).setAttribute('d', path+'H1000');
       controls[i].title.textContent = names[i]+'  /  '+run.clients+' client'+(run.clients===1?'':'s');
+      $('legend'+i).textContent = controls[i].title.textContent;
       controls[i].info.textContent = (loaded[i] ? 'Local file' : 'Recorded') + ' · '+int(run.bytes)+' B';
       for (const key of ['p50','p95','p99']) controls[i][key].textContent=ms(run[key]);
     });
@@ -113,6 +115,16 @@
     $('error').textContent='';
   });
   $('full').addEventListener('change',rescale);
+  for (const option of document.querySelectorAll('[data-cover]')) {
+    option.addEventListener('click', () => {
+      const target = latency.cover(runs,option.dataset.cover);
+      if (target > limit) {
+        $('full').checked=true;
+        rescale();
+      }
+      update(target);
+    });
+  }
   function point(e) {
     const r=$('plot').getBoundingClientRect();
     update((e.clientX-r.left)/r.width*limit);

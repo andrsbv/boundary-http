@@ -36,6 +36,10 @@ const latency = (() => {
     }));
     return rows.join('\n') + '\n';
   }
-  return {read, within, csv};
+  function cover(runs, percentile) {
+    if (percentile !== 'p95' && percentile !== 'p99') throw new Error('Unknown coverage level.');
+    return Math.max(...runs.map(run => run[percentile]));
+  }
+  return {read, within, csv, cover};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

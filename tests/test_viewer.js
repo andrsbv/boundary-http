@@ -25,3 +25,11 @@ for (const bad of [null,{},data([]),data([NaN]),data(['200']),data([-1]),data([1
                    {...input,samples:{...input.samples,unit:'ms'}}]) assert.throws(()=>stats.read(bad));
 assert.deepEqual(runs.map(r=>r.n-stats.within(r,10000)),[3,453]);
 console.log('Verified percentile parity, budget edges, malformed samples and CSV order.');
+
+for (const p of [95,99]) {
+  const goal = stats.cover(runs,'p' + p);
+  assert.ok(runs.every(run => stats.within(run,goal) * 100 >= p * run.n));
+  assert.ok(runs.some(run => stats.within(run,goal-1) * 100 < p * run.n));
+}
+assert.equal(stats.cover(runs,'p99'),30320);
+assert.equal(stats.cover([equal,stats.read(data([1]))],'p95'),30);

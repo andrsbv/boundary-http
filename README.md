@@ -8,7 +8,7 @@ A C++20 HTTP server for Linux with an epoll reactor, a bounded file worker pool 
 
 ## How many requests took longer than 10 ms?
 
-The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit, inspect the tail or export each request as CSV. These are individual loopback runs on a shared machine.
+The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit or select **99%** to find the smallest budget covering that share of requests in each recording. Export the exact request times as CSV. These are individual loopback runs on a shared machine.
 
 To compare your own measurements, build the server on Linux and record two files. Open the [viewer](docs/latency.html) locally or use the hosted version. Choose **Load A** and **Load B**. The browser reads both files locally.
 
