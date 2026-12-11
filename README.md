@@ -1,12 +1,21 @@
 # Boundary HTTP
 
-### A server is also a set of boundaries.
+### Slow clients. Full queues. Reused descriptors. Make the failure observable.
 
 [![Verify](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml/badge.svg)](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml)
 
-A C++20 HTTP server and systems laboratory for Linux. Explore how an **epoll reactor**, a **bounded worker pool**, strict request framing and descriptor ownership behave under concurrency and failure.
+A C++20 HTTP server built to answer the questions a happy-path demo skips: what happens when clients drip headers, file work fills the queue, or a worker finishes after its connection has gone away?
 
-Built for students and engineers who want to inspect the mechanisms, change a limit and reproduce the result. The source includes black-box socket tests and a loopback benchmark that checks every response body.
+Inspect the **epoll reactor**, bounded worker pool and connection-generation checks. Change a limit, run the socket experiments, and observe admission, deadlines and shutdown through aggregate counters. Built for students and engineers learning to reason about concurrency and failure.
+
+| Experiment | Mechanism to inspect |
+| --- | --- |
+| A client sends headers too slowly | Absolute stage deadlines; a few extra bytes do not reset the clock |
+| File work reaches capacity | Bounded accounting and explicit overload behavior |
+| A descriptor is closed and reused | Connection generations prevent late work from reaching the new client |
+| A run appears fast | The loopback benchmark checks response status and every response body |
+
+The repository includes 24 black-box socket tests, 51 core checks, a recorded benchmark and reproducible verification commands below.
 
 C++20 · Linux · Standard library + Linux APIs · MIT · Experimental 0.1.0
 
