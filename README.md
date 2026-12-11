@@ -1,12 +1,26 @@
 # Boundary HTTP
 
-### Slow clients. Full queues. Reused descriptors. Make the failure observable.
+A C++20 HTTP server for Linux with an epoll reactor, a bounded file worker pool and per-connection generation checks. I built it to see what happens when workers finish late, queues fill up or a client sends headers one byte at a time.
+
+[**Explore two recorded runs**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) · [Run locally](#run-it) · [Architecture](docs/architecture.md) · [Español](docs/README.es.md)
 
 [![Verify](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml/badge.svg)](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml)
 
-A C++20 HTTP server built to answer the questions a happy-path demo skips: what happens when clients drip headers, file work fills the queue, or a worker finishes after its connection has gone away?
+## How many requests took longer than 10 ms?
 
-Inspect the **epoll reactor**, bounded worker pool and connection-generation checks. Change a limit, run the socket experiments, and observe admission, deadlines and shutdown through aggregate counters. Built for students and engineers learning to reason about concurrency and failure.
+The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit, inspect the tail or export each request as CSV. These are individual loopback runs on a shared machine.
+
+To compare your own measurements, build the server on Linux and record two files. Open the [viewer](docs/latency.html) locally or use the hosted version. Choose **Load A** and **Load B**. The browser reads both files locally.
+
+```bash
+make
+python3 tools/benchmark.py --requests 1000 --concurrency 4 --samples > a.json
+python3 tools/benchmark.py --requests 1000 --concurrency 24 --samples > b.json
+```
+
+The client checks the HTTP status and compares the whole body on every request. Each measured request opens its own TCP connection. The recordings exclude 25 warmups. The server receives traffic only on loopback. See [measurement details](docs/verification.md#latency-explorer).
+
+## What to test
 
 | Experiment | Mechanism to inspect |
 | --- | --- |
@@ -15,7 +29,7 @@ Inspect the **epoll reactor**, bounded worker pool and connection-generation che
 | A descriptor is closed and reused | Connection generations prevent late work from reaching the new client |
 | A run appears fast | The loopback benchmark checks response status and every response body |
 
-The repository includes 24 black-box socket tests, 51 core checks, a recorded benchmark and reproducible verification commands below.
+The repository includes 24 black-box socket tests, two benchmark tests, 51 core checks, raw latency recordings and reproducible verification commands below.
 
 C++20 · Linux · Standard library + Linux APIs · MIT · Experimental 0.1.0
 

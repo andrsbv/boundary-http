@@ -1,0 +1,27 @@
+const assert = require('node:assert/strict');
+const stats = require('../tools/viewer/stats.js');
+const recordings = [4,24].map(c => require('../docs/traces/c' + c + '.json'));
+const runs = recordings.map(stats.read);
+for (const [index, run] of runs.entries()) {
+  const metrics = recordings[index].latency_ms;
+  for (const key of ['p50','p95','max']) assert.equal(run[key]/1000, metrics[key]);
+  for (let limit=0;limit<=run.max+100;limit+=137) {
+    assert.equal(stats.within(run,limit),run.samples.filter(x=>x<=limit).length);
+  }
+  assert.equal(stats.within(run,run.max),1000);
+}
+const input = recordings[0];
+const data = values => ({...input, requests:values.length, samples:{...input.samples,values}});
+const equal = stats.read(data([20,10,20,30]));
+assert.equal(stats.within(equal,20),3);
+assert.equal(equal.p50,20);
+assert.equal(stats.read(data([12,13])).p50,12.5);
+assert.equal(stats.read(data([5])).p99,5);
+assert.equal(stats.read(data(Array.from({length:100},(_,i)=>i+1))).p95,95);
+assert.deepEqual(stats.csv([equal, runs[0]],20).split('\n').slice(1,5),
+  ['A,1,20,20,0','A,2,10,20,0','A,3,20,20,0','A,4,30,20,1']);
+for (const bad of [null,{},data([]),data([NaN]),data(['200']),data([-1]),data([1.5]),
+                   data([60000001]), data([null]), {...input,requests:1001}, {...input,concurrency:0},
+                   {...input,samples:{...input.samples,unit:'ms'}}]) assert.throws(()=>stats.read(bad));
+assert.deepEqual(runs.map(r=>r.n-stats.within(r,10000)),[3,453]);
+console.log('Verified percentile parity, budget edges, malformed samples and CSV order.');

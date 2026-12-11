@@ -24,6 +24,10 @@ jobs:
         run: make test CXX="$CXX"
       - name: Benchmark correctness smoke check
         run: python3 tools/benchmark.py --requests 100 --concurrency 8
+      - name: Verify viewer calculations and both checked-in recordings
+        run: |
+          python3 tools/build_viewer.py --check
+          node tests/test_viewer.js
   sanitize:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

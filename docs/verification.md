@@ -39,3 +39,26 @@ This single local run measured **2,187.74 requests/second**, with **6.152 ms med
 ## Remaining gaps
 
 No external security audit, coverage-guided fuzzing, ThreadSanitizer run, long-duration soak test, memory-usage benchmark or remote-network capacity study has been performed. Equal-size file mutation, unresponsive filesystems and exhaustive operating-system resource exhaustion remain outside the verified scenarios. See [scope.md](scope.md).
+
+## Latency explorer
+
+[Open the latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html). The two included JSON recordings use the optimized build with the same binary digest, four workers, a pending queue of 128 and a 4,096-byte response. Both ran on the same shared host, sequentially, with four client threads first. Each run includes 1,000 measured requests after 25 warmups.
+
+| Client threads | Median | p95 | Maximum | Over 10 ms |
+| --- | ---: | ---: | ---: | ---: |
+| [4](traces/c4.json) | 1.3255 ms | 2.627 ms | 26.690 ms | 3 |
+| [24](traces/c24.json) | 9.3155 ms | 21.510 ms | 59.793 ms | 453 |
+
+Use `--samples` to include integer microseconds in submission order. Timing starts when the client thread begins its request and ends after byte verification. Submission order can differ from completion order. The measurements are client-side elapsed times. They cannot isolate the server queue, worker service time or client scheduling.
+
+The median averages the two middle samples for even counts. Current p95 and p99 use nearest rank. The older standalone `benchmark.json` used a zero-based index of `floor(0.95 × n)` for p95. It has no individual samples. Record new files before comparing percentiles.
+
+The chart samples the cumulative distribution at 1,001 evenly spaced times. The table and CSV use all original timings, including values beyond the current chart scale. A request at exactly the budget counts as within it. The viewer checks the schema, units, bounds and sample count. It recomputes percentiles and cannot authenticate user-supplied recordings.
+
+Regenerate and verify the self-contained HTML using Python and Node.js.
+
+```bash
+python3 tools/build_viewer.py
+python3 tools/build_viewer.py --check
+node tests/test_viewer.js
+```

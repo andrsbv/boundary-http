@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-@@HASH@@'; base-uri 'none'; form-action 'none'">
+<title>Boundary HTTP · Latency explorer</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header><div class="wrap line">
+  <a class="brand" href="https://github.com/andrsbv/boundary-http"><svg width="28" height="24" viewBox="0 0 28 24" stroke="currentColor" stroke-width="3" fill="none" aria-hidden="true"><path d="M1 20h8V4h9v16h9M1 12h26" stroke-dasharray="52 5 1 2"/></svg>Boundary HTTP</a>
+  <a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark source ↗</a>
+</div></header>
+<main class="wrap">
+  <div class="line intro"><div>
+    <h1>Latency explorer</h1>
+    <p>How many requests finish within your time budget?</p></div>
+    <div class="line actions"><button id="reset">Restore recordings</button><button id="export">Export CSV ↓</button></div>
+  </div>
+  <noscript>Enable JavaScript to inspect the recordings or open the source data below.</noscript>
+  <div class="chart">
+    <div class="line title">
+      <h2>Share of requests completed</h2>
+      <label><input type="checkbox" id="full"> Show full tail</label>
+    </div>
+    <div class="plot" id="plot" aria-hidden="true">
+      <div class="ticks"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="none"><path class="grid" d="M0 0H1000M0 75H1000M0 150H1000M0 225H1000M0 300H1000M0 0V300M200 0V300M400 0V300M600 0V300M800 0V300M1000 0V300"/><path id="curve0"/><path id="curve1"/></svg>
+      <div id="cursor"></div><i id="dot0"></i><i id="dot1"></i><div id="axis"></div>
+    </div>
+    <div class="adjust">
+      <label for="budget">Time budget</label>
+      <input id="budget" type="range" min="0" step="1" max="25000" value="10000">
+      <div class="numeric"><input id="ms" aria-label="Time budget in milliseconds" type="number" min="0" step="0.001" value="10"> ms</div>
+    </div>
+    <p id="caption">Select a point on the chart, move the slider or enter a time in milliseconds.</p>
+  </div>
+  <div class="line summary"><h2 id="summary" role="status"></h2></div>
+  <div class="compare">
+    <div class="labels" aria-hidden="true"><span>Recording</span><span>Within budget</span><span>Over budget</span><span>Median</span><span>p95</span><span>p99</span><span>Replace</span></div>
+    <section id="run0" aria-label="Recording A"></section>
+    <section id="run1" aria-label="Recording B"></section>
+  </div>
+  <p id="warning" role="status"></p>
+  <p id="error" role="alert"></p>
+  <div class="more">
+    <details><summary>Compare your own runs</summary>
+      <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab.</p>
+      <pre>make
+python3 tools/benchmark.py --concurrency 8 --samples &gt; run.json</pre>
+      <p>Load up to 100,000 measurements per run, 4 MiB per file and 60 seconds per sample. The viewer recalculates percentiles from the samples and accepts no remote URLs.</p>
+    </details>
+    <details><summary>How to read the chart</summary>
+      <p>Each line counts the share of requests at or below the selected time. The default scale ends just beyond the slower p95. Switch on the full tail to include every sample. The table always counts all samples.</p>
+      <p>Each median averages the middle pair for an even sample count. The 95th and 99th percentiles use nearest rank. Measurements include Python client time, a fresh TCP connection and a verified response. CSV rows use submission order within each run.</p>
+    </details>
+  </div>
+  <footer>The included recordings use the same locally built binary and 4 KiB payloads. Each request ran over loopback after 25 warmups. Shared host scheduling, client overhead and the order of runs affect the results. These measurements describe two runs on one machine.
+    <nav><a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c4.json">4 clients ↗</a>
+    <a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c24.json">24 clients ↗</a></nav>
+  </footer>
+</main>
+<script>@@SCRIPT@@</script>
+</body>
+</html>
