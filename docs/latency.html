@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-PfD3nt9A3R9aDB5gL4Qw1Uya3zh3rauCeauTsmGlcUU='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-vSGYccKbVbHHmB/as0FSsnUME4s791TA70AvJqtbxUg='; base-uri 'none'; form-action 'none'">
 <title>Boundary HTTP · Latency explorer</title>
 <style>
 :root{color-scheme:dark;--bg:#101318;--panel:#171c22;--display:#0a0e13;--edge:#323a43;--text:#f2f5f8;--muted:#adb8c4;--a:#52e2e1;--b:#ffaa66;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
@@ -132,7 +132,7 @@ nav{margin-top:9px}
 <body>
 <header><div class="wrap line">
   <a class="brand" href="https://github.com/andrsbv/boundary-http"><svg width="28" height="24" viewBox="0 0 28 24" stroke="currentColor" stroke-width="3" fill="none" aria-hidden="true"><path d="M1 20h8V4h9v16h9M1 12h26" stroke-dasharray="52 5 1 2"/></svg>Boundary HTTP</a>
-  <a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark source ↗</a>
+  <a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark source</a>
 </div></header>
 <main class="wrap">
   <div class="line intro"><div>
@@ -319,7 +319,7 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
     return reset=>{
       streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
       jump.disabled=!streak.length;
-      jump.textContent=streak.length?'↦ Longest · '+int(streak.length):'No misses';
+      jump.textContent=streak.length?'Longest · '+int(streak.length):'No misses';
       select(reset?0:index);
     };
   }

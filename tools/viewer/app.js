@@ -58,7 +58,7 @@
     return reset=>{
       streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
       jump.disabled=!streak.length;
-      jump.textContent=streak.length?'↦ Longest · '+int(streak.length):'No misses';
+      jump.textContent=streak.length?'Longest · '+int(streak.length):'No misses';
       select(reset?0:index);
     };
   }
