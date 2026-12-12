@@ -33,3 +33,15 @@ for (const p of [95,99]) {
 }
 assert.equal(stats.cover(runs,'p99'),30320);
 assert.equal(stats.cover([equal,stats.read(data([1]))],'p95'),30);
+
+const stripe = stats.read(data([21, 31, 20, 0, 42, 100]));
+assert.deepEqual(stats.raster(stripe,20,2), {peaks:[31,100], start:0, length:2});
+assert.deepEqual(stats.raster(stripe,31,1), {peaks:[100], start:4, length:2});
+assert.deepEqual(stats.raster(stripe,100,20), {peaks:stripe.samples, start:-1, length:0});
+const large = stats.read(data(Array.from({length:100000},(_,i)=>i)));
+assert.equal(stats.raster(large,0,10).length,99999);
+for (const run of runs) {
+  const {start,length}=stats.raster(run,10000,400);
+  console.log('Longest streak at 10 ms', run.clients, start+1, length);
+  assert.ok(run.samples.slice(start,start+length).every(v=>v>10000));
+}

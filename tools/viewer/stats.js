@@ -40,6 +40,19 @@ const latency = (() => {
     if (percentile !== 'p95' && percentile !== 'p99') throw new Error('Unknown coverage level.');
     return Math.max(...runs.map(run => run[percentile]));
   }
-  return {read, within, csv, cover};
+  // Earliest longest contiguous sequence of late submissions. The chart
+  // keeps the maximum per bin, so even a single late sample stays visible.
+  function raster(run, budget, pixels) {
+    const peaks = new Array(Math.min(run.n, pixels)).fill(0);
+    let length = 0, start = -1, current = 0;
+    for (let i=0;i<run.n;i++) {
+      const value=run.samples[i], bin=Math.floor(i*peaks.length/run.n);
+      peaks[bin]=Math.max(peaks[bin],value);
+      current=value>budget ? current+1 : 0;
+      if (current>length) { start=i+1-current; length=current; }
+    }
+    return {peaks, start, length};
+  }
+  return {read, within, csv, cover, raster};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

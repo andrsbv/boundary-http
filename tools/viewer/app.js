@@ -11,25 +11,82 @@
   const pct = (n,total) => n && n < total && n/total >= .9995 ? '>99.9%' :
     n && n/total <= .0005 ? '<0.1%' : (100*n/total).toFixed(1) + '%';
 
-  function update(us) {
+  function lane(i) {
+    const el=$('lane'+i), c=document.createElement('canvas'), tag=document.createElement('b');
+    const output=document.createElement('output'), jump=document.createElement('button');
+    let index=0, streak;
+    tag.textContent=names[i];
+    c.height=72;
+    c.width=1440;
+    c.setAttribute('role','slider');
+    c.setAttribute('aria-label','Submission in recording '+names[i]);
+    c.setAttribute('aria-valuemin','1');
+    c.tabIndex=0;
+    el.append(tag,c,output,jump);
+    function select(value) {
+      const run=runs[i];
+      index=Math.min(run.n-1,Math.max(0,value));
+      const sample=run.samples[index];
+      output.textContent='#'+int(index+1)+' · '+ms(sample)+(sample>budget?' over':' in');
+      c.setAttribute('aria-valuemax',run.n);
+      c.setAttribute('aria-valuenow',index+1);
+      c.setAttribute('aria-valuetext',output.textContent);
+      const ctx=c.getContext('2d');
+      ctx.clearRect(0,0,c.width,c.height);
+      const width=c.width/streak.peaks.length;
+      streak.peaks.forEach((v,k)=>{
+        const late=v>budget;
+        ctx.fillStyle=late ? (i?'#ffaa66':'#52e2e1'):'#495463';
+        const h=late ? 32+32*v/Math.max(1,run.max) : 9;
+        ctx.fillRect(Math.floor(k*width),66-h,Math.max(1,Math.ceil(width)-1),h);
+      });
+      ctx.fillStyle='#fff';
+      ctx.fillRect(Math.min(c.width-4,Math.max(0,(index+.5)*c.width/run.n-2)),0,4,c.height);
+    }
+    function locate(e) {
+      const r=c.getBoundingClientRect();
+      select(Math.floor((e.clientX-r.left)/r.width*runs[i].n));
+    }
+    c.onpointerdown=e=>{if(e.button===0){c.setPointerCapture(e.pointerId);locate(e)}};
+    c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))locate(e)};
+    c.onkeydown=e=>{
+      const keys={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index+1,ArrowDown:index-1,
+        Home:0,End:runs[i].n-1,PageDown:index-10,PageUp:index+10};
+      if(Object.hasOwn(keys,e.key)){e.preventDefault();select(keys[e.key])}
+    };
+    jump.onclick=()=>{select(streak.start);c.focus()};
+    return reset=>{
+      streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
+      jump.disabled=!streak.length;
+      jump.textContent=streak.length?'↦ Longest · '+int(streak.length):'No misses';
+      select(reset?0:index);
+    };
+  }
+  const lanes=[lane(0),lane(1)];
+  window.addEventListener('resize',()=>lanes.forEach(draw=>draw(false)));
+
+  function update(us, reset=false) {
     $('error').textContent='';
     budget = Math.min(limit, Math.max(0, Math.round(us)));
     $('budget').value = budget;
     $('budget').setAttribute('aria-valuetext', ms(budget));
     $('ms').value = budget/1000;
+    $('fill').style.width = budget/limit*100+'%';
     $('cursor').style.left = budget/limit*100+'%';
     const late = runs.map((run,i) => {
       const count = latency.within(run, budget);
       $('dot'+i).style.left = budget/limit*100+'%';
       $('dot'+i).style.bottom = count/run.n*100+'%';
       controls[i].within.textContent = pct(count,run.n);
+      $('live'+i).textContent=controls[i].within.textContent;
+      lanes[i](reset);
       controls[i].over.textContent = int(run.n-count)+' / '+int(run.n);
       return int(run.n-count);
     });
     $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
   }
 
-  function rescale() {
+  function rescale(reset=false) {
     const peak = Math.max(...runs.map(r => $('full').checked ? r.max : r.p95));
     const scale = Math.pow(10, Math.floor(Math.log10(Math.max(1, peak))));
     const increment = Math.max(5, scale/2);
@@ -59,7 +116,7 @@
     });
     $('warning').textContent = runs[0].bytes !== runs[1].bytes ?
       'Payload sizes differ. Consider matching the response sizes before comparing runs.' : '';
-    update(budget);
+    update(budget,reset===true);
   }
 
   function addRow(i) {
@@ -95,7 +152,7 @@
         runs[i]=run;
         loaded[i]=true;
         $('error').textContent='';
-        rescale();
+        rescale(true);
       } catch {
         if (token === tokens[i]) $('error').textContent='Run '+names[i]+' unchanged. Choose a valid --samples JSON file up to 4 MiB.';
       }
@@ -142,7 +199,7 @@
     $('full').checked=false;
     $('error').textContent='';
     budget=10000;
-    rescale();
+    rescale(true);
   });
   $('export').addEventListener('click',()=>{
     const a = document.createElement('a');
