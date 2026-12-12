@@ -10,6 +10,8 @@ A C++20 HTTP server for Linux with an epoll reactor, a bounded file worker pool 
 
 The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit or select **99%** to find the smallest budget covering that share of requests in each recording. At 10 ms, jump to the longest streak in B. Submissions 157 through 171 all ran late. Inspect individual requests with the arrow keys or export their times as CSV. These are individual loopback runs on a shared machine.
 
+[**Find a budget for consecutive misses**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html#streaks). Allow three late submissions in a row. The minimum across these two runs is **20.518 ms**. Reduce it by one microsecond and requests 164 through 167 in B all miss. [Algorithm and checks](docs/verification.md#minimum-budget-for-a-run-of-misses)
+
 To compare your own measurements, build the server on Linux and record two files. Open the [viewer](docs/latency.html) locally or use the hosted version. Choose **Load A** and **Load B**. The browser reads both files locally.
 
 ```bash

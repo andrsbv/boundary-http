@@ -45,3 +45,33 @@ for (const run of runs) {
   console.log('Longest streak at 10 ms', run.clients, start+1, length);
   assert.ok(run.samples.slice(start,start+length).every(v=>v>10000));
 }
+
+// Enumerate all 3,279 ternary traces up to length 7, including ties and zeros.
+// Independent oracle: search all possible integer budgets, counting misses.
+let checked=0;
+for(let n=1;n<=7;n++){
+  for(let code=0; code<3**n; code++){
+    const values=Array.from({length:n},(_,i)=>Math.floor(code/3**i)%3);
+    const trace=stats.read(data(values)), budgets=stats.streakBudgets(trace);
+    for(let k=0;k<=n;k++){
+      const brute=[0,1,2].find(us=>{
+        let count=0;
+        return values.every(v=>(count=v>us?count+1:0)<=k);
+      });
+      assert.equal(budgets[k],brute);
+    }
+    checked++;
+  }
+}
+assert.equal(checked,3279);
+assert.equal(stats.streakBudgets(large)[50000],49999);
+assert.equal(stats.streakBudgets(stats.read(data([60000000,60000000,0])))[1],60000000);
+for(const run of runs){
+  const budgets=stats.streakBudgets(run);
+  for(let k=0;k<=run.n;k++){
+    const us=budgets[k];
+    assert.ok(stats.raster(run,us,1).length<=k);
+    if(us>0)assert.ok(stats.raster(run,us-1,1).length>k);
+  }
+}
+console.log('Checked every streak allowance on both runs and',checked,'small traces.');

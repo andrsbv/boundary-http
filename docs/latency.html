@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-vSGYccKbVbHHmB/as0FSsnUME4s791TA70AvJqtbxUg='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-nw9PiL3WDrMK0TNdzEuSZZO9iQOmP6poTSWhGRBpSW8='; base-uri 'none'; form-action 'none'">
 <title>Boundary HTTP · Latency explorer</title>
 <style>
 :root{color-scheme:dark;--bg:#101318;--panel:#171c22;--display:#0a0e13;--edge:#323a43;--text:#f2f5f8;--muted:#adb8c4;--a:#52e2e1;--b:#ffaa66;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
@@ -127,6 +127,31 @@ nav{margin-top:9px}
  #summary{font-size:14px}
  .targets{font-size:12px}
 }
+
+.planner{padding:20px 0;border-bottom:1px solid var(--edge);scroll-margin-top:16px}
+.planner p,.planner label,.proof{font-size:13px;color:var(--muted)}
+.planner p{margin-top:9px}
+#streakLimit{width:88px;margin-inline:5px;border:1px solid var(--edge);background:var(--display);color:white;padding:7px 5px;font:15px var(--mono)}
+.plan{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:34px;margin:16px 0}
+#budgets{display:flex;gap:2px;height:135px}
+#budgets button{position:relative;flex:1;min-width:0;display:flex;align-items:end;justify-content:center;border-radius:0;padding:4px 0;border:0;background:var(--panel);font-size:12px}
+#budgets i{position:absolute;bottom:25px;width:52%;background:#758899}
+#budgets button[aria-pressed=true] i{background:var(--a)}
+#budgets button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--a)}
+#budgets button:hover i{background:var(--text)}
+#solution{display:block;font:34px/1.25 var(--mono);letter-spacing:-.06em;color:var(--a)}
+.proof p{margin:3px 0 12px}
+.proof .actions{display:flex;gap:8px;flex-wrap:wrap}
+#outcome{font:14px/1.5 var(--mono);color:var(--a)}
+#outcome.over{color:var(--b)}
+@media(max-width:800px){.plan{grid-template-columns:1fr;gap:15px}.planner .line{gap:6px}}
+#budgets.wide{height:171px}
+#budgets.wide button{font-size:11px;writing-mode:vertical-rl;align-items:center;justify-content:end}
+#budgets.wide i{bottom:50px;max-height:65%}
+@media(max-width:620px){
+ #budgets button{font-size:11px}
+ .proof button{padding-inline:8px;font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -183,6 +208,26 @@ nav{margin-top:9px}
     <div id="lane0"></div><div id="lane1"></div>
     <p>Raised marks exceeded the budget. Each column shows its slowest request. The marker reads an individual submission. These are two separate runs, each scaled to its own length.</p>
   </div>
+  <section class="planner" id="streaks" aria-labelledby="streak-title">
+    <div class="line">
+      <h2 id="streak-title">How much time prevents a burst of misses?</h2>
+      <label for="streakLimit">Allow at most <input id="streakLimit" type="number" min="0" step="1" value="3"> in a row</label>
+    </div>
+    <div class="plan">
+      <div>
+        <div id="budgets" role="group" aria-label="Maximum consecutive misses permitted"></div>
+        <p>Minimum budget for each limit, in submission order. Choose a bar or type a limit above.</p>
+      </div>
+      <div class="proof">
+        <div>Lowest budget across both runs</div>
+        <output id="solution"></output>
+        <p id="limiting"></p>
+        <div class="actions"><button id="useLimit">Apply minimum</button><button id="under">Test 1 µs less</button></div>
+      </div>
+    </div>
+    <p id="outcome" role="status"></p>
+    <p>Each group of consecutive submissions one longer than the limit must contain an on-time request. These thresholds describe the recordings only. They cannot predict future traffic.</p>
+  </section>
   <div class="more">
     <details><summary>Compare your own runs</summary>
       <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab.</p>
@@ -255,7 +300,26 @@ const latency = (() => {
     }
     return {peaks, start, length};
   }
-  return {read, within, csv, cover, raster};
+  // budgets[k] = max of the minima of all windows of k + 1 submissions.
+  // A late streak longer than k exists iff the chosen budget is below this.
+  // Pop each minimum when its right span ends. Equal minima merge leftwards.
+  function streakBudgets(run) {
+    const {samples, n}=run;
+    const budgets=new Uint32Array(n+1);
+    const stack=[];
+    for(let i=0;i<=n;i++){
+      while(stack.length && (i===n || samples[stack.at(-1)]>=samples[i])){
+        const value=samples[stack.pop()];
+        const span=i-(stack.at(-1) ?? -1)-1;
+        budgets[span-1]=Math.max(budgets[span-1],value);
+      }
+      if(i<n)stack.push(i);
+    }
+    // A shorter window inside a span has at least the same minimum.
+    for(let k=n-2;k>=0;k--)budgets[k]=Math.max(budgets[k],budgets[k+1]);
+    return budgets;
+  }
+  return {read, within, csv, cover, raster, streakBudgets};
 })();
 if (typeof module !== 'undefined') module.exports = latency;
 const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warmups, verified payloads","requests":1000,"concurrency":4,"payload_bytes":4096,"server_workers":4,"server_max_pending":128,"elapsed_seconds":0.380477,"requests_per_second":2628.28,"latency_ms":{"p50":1.3255,"p95":2.627,"max":26.69},"percentiles":"median and nearest-rank p95, measured to the nearest microsecond","environment":{"system":"Linux","kernel":"6.18.64","architecture":"x86_64","python":"3.12.16","visible_logical_cpus":9},"binary_sha256":"32d1dd15b03f733fa8301962d7691c25e77854895665fa779e15f8e839c4da45","limits":"Shared execution environment. Python client and loopback affect results; no TLS, keep-alive, remote network or competing-server comparison. Not production capacity.","samples":{"schema":"boundary-latency-v1","unit":"us","order":"submission","values":[1226,26690,8638,8311,21517,777,625,686,408,489,456,358,497,637,849,423,456,444,593,448,755,450,710,574,442,616,634,415,420,507,323,639,397,445,321,422,423,530,413,408,420,478,464,518,523,456,334,413,413,362,358,363,352,453,346,337,339,335,322,444,462,361,359,679,374,450,614,496,941,423,508,797,792,1319,578,2224,1745,1391,2534,1818,1283,629,1151,2271,1713,1142,783,1857,1866,1771,1176,1791,844,1303,870,1050,1585,1026,1431,1327,1814,1022,752,1685,937,1346,2609,1246,1441,1044,1515,1801,1843,1934,2294,1347,1442,1333,1522,977,2497,1383,1310,1040,1337,1742,1276,1772,1496,4111,1123,4003,3198,3145,17916,1637,1920,1013,948,1178,775,1213,794,530,715,1499,1520,1237,1061,1163,820,1203,518,792,649,1031,1149,330,637,787,798,1187,810,921,745,961,884,1013,871,1339,946,878,1588,1020,1029,868,1750,657,1311,403,899,809,1992,1221,768,806,6249,1175,2675,368,428,2062,2386,1272,470,924,429,692,1263,1930,1881,3066,1255,2867,2178,1064,1942,2470,1068,2329,2084,1035,1915,840,1091,1664,1128,3059,952,2251,1983,830,2488,646,985,1500,695,1238,1126,2065,2380,810,984,1746,850,1833,1769,472,611,5793,1020,2805,2586,2794,3238,3814,2121,2627,980,1560,773,2855,1053,1329,1276,1468,1368,1511,1761,1308,1757,1869,2485,2487,1506,1835,1109,1824,2334,810,1229,2495,1246,993,2158,1030,1742,2127,1404,1264,1111,1040,1964,977,2882,973,1621,1741,1821,3200,1581,1478,2564,1775,886,1271,1652,1014,1417,1416,1494,1452,1401,1420,1540,2016,993,2136,1361,1367,1564,1038,3152,1500,1827,1114,2418,923,778,2460,1265,1208,2063,1913,1333,1512,796,1886,1602,1062,407,2488,749,1077,1110,1038,1440,1957,1502,824,3318,1521,1031,801,2396,1071,538,345,583,819,1058,2666,1088,1552,1302,600,1017,1450,2290,1428,1160,2872,874,2151,1835,855,1527,2217,789,2558,618,739,1949,2158,2672,1474,1228,1238,1498,948,1452,1856,1718,1377,2886,754,2640,609,970,557,784,1293,1307,1401,2020,1079,950,1572,1235,1449,2565,1860,2467,1055,966,1852,1426,1304,928,1967,1480,1454,1404,1747,2360,1846,2063,1198,1590,1670,1000,1917,1017,1389,1960,2210,838,1366,1504,3153,2949,881,1121,436,456,1205,927,2531,2721,580,625,639,525,483,510,1527,1312,2211,2487,1001,1072,1435,1448,1256,1520,1925,1571,638,1145,1258,1327,1935,594,979,1527,1753,2149,1030,1070,2068,1675,906,1216,1112,1564,1293,2296,1802,1287,2094,978,631,1402,1386,831,2489,2947,2001,2352,1347,1324,1478,1056,1064,1281,2169,1367,2018,1280,1235,1100,1972,1216,1875,872,1002,994,3424,973,2556,877,1481,1145,1803,1479,798,2351,2485,1210,880,1316,3140,2060,588,2897,1590,2528,750,3167,1182,1728,1072,1215,2662,1603,2108,1786,633,1541,792,1109,1064,2089,1813,730,823,2426,1265,1071,2212,556,1053,1399,1148,2123,1266,789,1000,1551,1494,1096,1205,1291,1566,1096,2504,877,1121,1000,1514,1283,1560,911,1905,2069,2557,517,1775,1465,1561,2130,1061,1443,1462,1850,1067,1104,1216,1615,850,1471,1763,579,1357,1717,739,1709,2759,1249,1772,1590,813,1669,2085,1170,706,1461,1417,793,1591,913,927,1878,1061,1440,1709,1281,1060,1380,1468,607,1002,1105,2387,1265,1496,737,2201,1445,940,1470,1629,1073,1379,1465,1840,1673,681,1374,1649,1157,1827,1534,1817,1776,1890,1602,1727,1078,1197,1369,1412,2213,1093,1295,1452,962,1783,986,628,1364,1350,1001,1225,1323,1407,1117,1490,709,1957,1271,1257,2596,721,1776,1721,685,1441,1606,1779,1172,1599,2411,1404,1210,1138,1365,2192,669,1137,1618,2053,2124,1384,2264,2154,1013,1010,1959,1065,2522,2227,1929,351,2095,1559,812,1485,2430,690,1538,546,1179,1723,2149,1081,2389,759,1336,1275,2115,1173,1986,1385,1533,1515,1692,1826,2155,1439,776,2460,1118,1469,894,1558,1342,1663,1763,2074,540,1710,911,2343,1505,2002,1392,1389,1462,1691,1834,2007,1985,1318,1256,1423,1142,1891,1091,1509,538,1588,1380,2284,1599,1723,1865,1375,2134,1382,2063,1048,1381,5880,5479,602,5241,4514,1596,1937,1174,576,1713,1601,660,771,1329,927,1633,1362,1193,1021,1134,721,1063,1192,1032,1997,1035,607,1238,573,1465,917,2212,1783,1361,1246,1501,1851,778,1294,1197,2421,934,1253,1347,1282,2767,1572,926,704,1396,1559,1403,893,2031,1467,1647,2234,1470,880,579,1256,1005,750,2682,1583,714,705,761,1006,1943,987,952,1167,1129,1717,1927,2047,1103,1527,949,1094,1103,921,1541,1570,2061,1317,1112,1608,1473,1099,1111,1633,997,1612,570,1415,1494,1727,1998,1081,1056,1358,1024,1252,1792,1317,1083,1434,1624,1388,950,1347,840,1516,1167,520,933,1001,2587,1512,747,552,1127,1666,1483,1585,1915,1241,904,989,967,955,2448,1049,970,486,891,710,2790,2820,683,2216,1405,1454,1056,1354,1501,1966,1171,1669,1068,1217,1206,1692,1036,1457,1408,2004,1155,1599,1396,1434,1311,2145,1238,1948,1371,1497,1220,1264,1285,2042,1243,978,1410,1147,3148,798,1690,527,765,1894,963,2139,872,2175,1245,1098,2061,743,1195,898,1857,3054,699,775,1900,2143,2166,2244,1277,669,1230,1685,2218,1385,516,2054,2685,871,1550,1711,1832,979,2011,1231,1390,1403,1295,1563,1372,1565,1671,1567,1005,880]}},{"experiment":"loopback, one GET per TCP connection, 25 warmups, verified payloads","requests":1000,"concurrency":24,"payload_bytes":4096,"server_workers":4,"server_max_pending":128,"elapsed_seconds":0.474074,"requests_per_second":2109.38,"latency_ms":{"p50":9.3155,"p95":21.51,"max":59.793},"percentiles":"median and nearest-rank p95, measured to the nearest microsecond","environment":{"system":"Linux","kernel":"6.18.64","architecture":"x86_64","python":"3.12.16","visible_logical_cpus":9},"binary_sha256":"32d1dd15b03f733fa8301962d7691c25e77854895665fa779e15f8e839c4da45","limits":"Shared execution environment. Python client and loopback affect results; no TLS, keep-alive, remote network or competing-server comparison. Not production capacity.","samples":{"schema":"boundary-latency-v1","unit":"us","order":"submission","values":[1334,1510,2056,2894,2836,2188,2768,5998,6138,2346,1971,3809,6308,9461,5054,7211,2373,4782,2626,5284,15565,14584,7830,26747,5674,1677,5263,6895,8862,8696,6526,2719,9504,6814,6007,6166,15573,18498,4380,4553,9876,2393,2757,11679,13493,23050,10990,5502,1309,3768,8201,7913,8249,9053,1485,4753,9998,7618,4832,3251,12489,10349,7286,6152,9234,9342,8104,7489,5634,3390,6224,2330,3627,3328,7161,13313,5920,9529,11562,18500,5084,11260,8487,4874,6568,8024,7098,5174,7997,9310,6800,5164,8476,8165,10577,11782,10138,19055,4532,6491,13808,9322,15713,11902,7598,4388,8032,5006,1438,4650,9280,7541,14179,9699,4169,10337,24190,9534,19243,11136,7326,15108,8124,5744,36727,16728,6910,16646,14633,8064,13268,2726,7271,8889,12867,7588,34579,6298,6415,10784,6840,4680,27071,6262,13672,6279,18787,8287,6936,5356,7733,20061,5908,6532,4037,5326,18843,47880,17317,59793,25991,16398,13229,20518,41795,57408,23228,18780,19431,16580,14853,9598,11155,46906,16205,12007,12560,9207,40434,4978,10314,6661,7791,4795,2696,13774,14269,7406,6613,8880,6843,2729,15610,4140,5576,7562,10006,7517,4232,6847,7255,8376,8969,9590,1944,4115,9937,11530,7244,10519,735,9142,3423,14650,15449,16961,4129,4669,4709,17938,3920,26678,24462,20446,22413,23859,10147,13628,14714,25097,26400,26393,874,22199,22763,19182,17370,16449,15057,11481,18512,18189,16713,13277,6197,26110,30770,12443,18879,6996,19385,10366,9632,8021,9939,13973,7001,9210,2618,15171,13821,3415,8024,8611,16200,11178,17463,10791,18945,5786,16796,3167,12673,6535,5055,8780,1998,5522,10966,9087,2831,14592,8616,5634,6571,8159,16576,16762,17387,12225,12783,12529,10500,18257,6244,7429,8166,13352,8731,3256,12462,7088,15610,3423,6655,9384,17899,14361,11044,26154,8994,8814,3313,23890,16165,10164,10055,8565,12861,16113,9794,19559,15871,8314,18278,4340,9410,10636,15933,18463,2844,11281,3998,9286,20672,8798,20223,6238,6824,9677,2992,6875,9722,11731,17006,5989,6508,7634,19432,9123,6444,13029,11632,11500,13005,11757,16275,16221,18414,7851,12057,24718,10482,4518,14848,8171,8503,16012,13512,10293,8234,8792,14722,11707,10070,9547,7201,14076,9782,4378,2407,12429,7287,15630,3618,8612,7534,8962,10013,13314,9869,14755,14549,4828,6252,6895,18386,12692,7803,9564,6884,11503,20691,12271,7690,14205,9608,9457,11563,8853,8384,6886,5785,10279,11936,3725,7343,5967,10626,12160,13029,5543,10403,11648,5909,6936,12809,23886,13496,10515,8882,7098,10488,15758,4850,7817,9048,5360,9974,27103,12707,12945,7856,13935,8134,11938,7831,12293,13143,13537,5994,16848,22739,5477,13455,12560,5894,9321,14532,3203,10668,3258,7359,3676,8965,10014,5201,22678,5072,3204,14805,8909,12423,13636,15796,12189,8405,7451,5769,3763,10225,4055,12142,13883,10285,11489,12097,7196,4703,4608,3438,3531,12306,4752,10804,13325,10684,9213,17277,21510,16948,6709,5279,5003,6756,11201,10325,17313,8527,16749,26402,6729,17060,29725,14118,3726,16212,18926,5736,5067,12418,14196,17685,13058,13682,4735,17771,17258,22720,12173,8341,5966,18933,5621,6890,16032,6951,7634,13572,5529,8907,22554,3981,13594,5523,5843,11100,7213,11154,16701,8380,17376,11066,5179,13888,12146,2506,3997,9490,15952,23008,2780,6544,11968,3562,8577,8641,8875,5213,10622,16102,18310,14816,18672,2953,6519,12658,14283,13948,11306,9753,8535,10517,5782,5360,12934,20602,9951,16159,8558,9345,12809,6795,1761,8642,11387,3980,9127,9634,6694,7359,12733,10821,10209,12459,13966,10001,7435,3545,8910,10908,3586,5128,10246,11950,13065,3300,5385,5245,8374,8752,19784,2943,7410,7241,12786,14860,9841,14219,6397,10858,28375,11507,11617,2667,9073,5191,14650,4318,10819,7536,10383,1695,9865,15568,12532,21166,1884,2968,16792,6439,5386,12283,12896,16322,8762,8336,5630,11311,3638,12243,2951,1504,20866,15989,7503,8201,11686,5002,13185,13891,15452,10861,9585,16077,9442,13820,4967,4691,13159,7336,19745,5904,3103,7458,14127,30470,12491,6946,19101,7137,13514,5999,444,6655,10319,1222,7926,25893,18054,8001,8302,16922,21833,4006,26086,12517,8111,19896,12923,21746,14299,18906,12995,9079,10861,12580,8766,7880,12063,9606,11890,20426,7297,7560,11992,6321,3842,7641,15370,13599,8393,9676,14822,7874,8824,10198,5857,4745,6103,17222,6884,5850,18306,6125,5282,9428,4783,22711,7880,9464,8859,18227,8000,9147,15375,6422,9165,11558,15214,3830,8576,9022,5100,1849,6500,6460,3784,13958,20596,13488,6300,10216,6744,9897,12045,3375,4951,3824,9235,7942,13533,11325,14005,3730,9040,10708,11793,8949,14453,6870,12332,8780,30320,8250,17034,10308,6218,11492,17717,4278,15208,13538,5809,4517,6128,14052,15868,5895,19832,6571,5666,18103,12283,2272,12032,6878,12684,10348,5144,14735,13506,3393,12291,10753,10603,6409,10716,10966,19781,23608,11402,7335,3410,3689,12581,11011,13272,15752,23600,13160,4544,13249,8106,7165,7350,14870,3720,8411,7825,13886,11758,3457,2483,11663,9524,4334,11022,16466,6070,11148,11793,4765,23334,20548,6469,4592,11322,6785,16532,2008,12262,5175,8815,6703,12251,4897,12125,2424,6468,15036,18688,4002,10646,19254,11729,6751,6102,11585,13630,4613,13012,10550,7368,10145,13885,3588,4504,3886,15262,12878,12831,28299,3708,11857,8484,5670,6079,12695,11387,6686,15432,7852,2141,10832,8593,2717,11582,8339,12388,17290,15505,1370,12752,11447,2224,19529,7227,11211,5967,6384,12930,9614,5487,15622,13487,12502,7108,28902,4071,8760,1386,14480,6043,13430,2221,7670,7473,6169,12331,4183,2908,6753,12648,11421,5944,4834,10528,5736,12513,15096,7571,4071,9401,6544,12818,6473,6035,9983,5771,7044,7943,15047,7991,8125,9520,10346,11116,5705,7795,9926,5423,7446,8079,6565,7835,6640,5151,8656,6391,6941,4285,6308,4296,5509,5429,5945,4585,2764,4302]}}];
@@ -318,6 +382,7 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
     jump.onclick=()=>{select(streak.start);c.focus()};
     return reset=>{
       streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
+      controls[i].longest=streak.length;
       jump.disabled=!streak.length;
       jump.textContent=streak.length?'Longest · '+int(streak.length):'No misses';
       select(reset?0:index);
@@ -325,6 +390,51 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
   }
   const lanes=[lane(0),lane(1)];
   window.addEventListener('resize',()=>lanes.forEach(draw=>draw(false)));
+
+  const frontiers=runs.map(latency.streakBudgets);
+  const needed=k=>Math.max(frontiers[0][k]??0,frontiers[1][k]??0);
+  let allowance=3;
+  function reportStreaks(){
+    const missed=budget<needed(allowance);
+    $('outcome').textContent=ms(budget)+' · '+(missed?'Limit exceeded':'Within limit')+
+      ' · Longest streaks: '+runs.map((r,i)=>names[i]+' '+int(controls[i].longest)).join(' / ');
+    $('outcome').classList.toggle('over',missed);
+  }
+  function plan(k){
+    const max=Math.max(...runs.map(r=>r.n));
+    allowance=Math.max(0,Math.min(max,Math.round(k)));
+    $('streakLimit').max=max;
+    $('streakLimit').value=allowance;
+    const target=needed(allowance), start=Math.max(0,Math.min(max-12,allowance-6));
+    const scale=Math.max(1,needed(start));
+    const bars=$('budgets');
+    bars.replaceChildren();
+    bars.classList.toggle("wide",start+12>99);
+    for(let j=start;j<=Math.min(max,start+12);j++){
+      const item=document.createElement('button'), bar=document.createElement('i');
+      item.title=j+' consecutive misses · '+ms(needed(j));
+      item.setAttribute('aria-label',item.title);
+      item.setAttribute('aria-pressed',String(j===allowance));
+      bar.style.height=(needed(j)/scale*73)+'%';
+      item.append(bar,String(j));
+      item.onclick=()=>{
+        plan(j);
+        bars.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      };
+      bars.append(item);
+    }
+    $('solution').textContent=ms(target);
+    $('under').disabled=target===0;
+    if(target){
+      const i=frontiers.findIndex(values=>values[allowance]===target);
+      const {start,length}=latency.raster(runs[i],target-1,1);
+      $('limiting').textContent='At '+ms(target-1)+', '+names[i]+' misses '+int(length)+
+        ' in a row starting at #'+int(start+1)+'.';
+    }else{
+      $('limiting').textContent='Both runs already fit this allowance at zero milliseconds.';
+    }
+    reportStreaks();
+  }
 
   function update(us, reset=false) {
     $('error').textContent='';
@@ -344,6 +454,7 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
       controls[i].over.textContent = int(run.n-count)+' / '+int(run.n);
       return int(run.n-count);
     });
+    reportStreaks();
     $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
   }
 
@@ -411,9 +522,11 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
         const run=latency.read(JSON.parse(await input.text()));
         if (token !== tokens[i]) return;
         runs[i]=run;
+        frontiers[i]=latency.streakBudgets(run);
         loaded[i]=true;
         $('error').textContent='';
         rescale(true);
+        plan(allowance);
       } catch {
         if (token === tokens[i]) $('error').textContent='Run '+names[i]+' unchanged. Choose a valid --samples JSON file up to 4 MiB.';
       }
@@ -433,16 +546,22 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
     $('error').textContent='';
   });
   $('full').addEventListener('change',rescale);
-  for (const option of document.querySelectorAll('[data-cover]')) {
-    option.addEventListener('click', () => {
-      const target = latency.cover(runs,option.dataset.cover);
-      if (target > limit) {
-        $('full').checked=true;
-        rescale();
-      }
-      update(target);
-    });
+  function applyBudget(us){
+    if(us>limit){$('full').checked=true;rescale()}
+    update(us);
   }
+  for(const option of document.querySelectorAll('[data-cover]')){
+    option.onclick=()=>applyBudget(latency.cover(runs,option.dataset.cover));
+  }
+  $('streakLimit').onchange=e=>plan(Number.isSafeInteger(e.target.valueAsNumber)?e.target.valueAsNumber:allowance);
+  $('useLimit').onclick=()=>applyBudget(needed(allowance));
+  $('under').onclick=()=>{
+    const us=needed(allowance);
+    if(!us)return;
+    applyBudget(us-1);
+    const i=frontiers.findIndex(values=>values[allowance]===us);
+    $('lane'+i).querySelector('button').click();
+  };
   function point(e) {
     const r=$('plot').getBoundingClientRect();
     update((e.clientX-r.left)/r.width*limit);
@@ -460,7 +579,9 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
     $('full').checked=false;
     $('error').textContent='';
     budget=10000;
+    runs.forEach((r,i)=>{frontiers[i]=latency.streakBudgets(r)});
     rescale(true);
+    plan(3);
   });
   $('export').addEventListener('click',()=>{
     const a = document.createElement('a');
@@ -471,6 +592,7 @@ const recordings = [{"experiment":"loopback, one GET per TCP connection, 25 warm
   });
   runs.forEach((_,i)=>addRow(i));
   rescale();
+  plan(3);
 })();
 </script>
 </body>

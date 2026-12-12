@@ -57,6 +57,7 @@
     jump.onclick=()=>{select(streak.start);c.focus()};
     return reset=>{
       streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
+      controls[i].longest=streak.length;
       jump.disabled=!streak.length;
       jump.textContent=streak.length?'Longest · '+int(streak.length):'No misses';
       select(reset?0:index);
@@ -64,6 +65,51 @@
   }
   const lanes=[lane(0),lane(1)];
   window.addEventListener('resize',()=>lanes.forEach(draw=>draw(false)));
+
+  const frontiers=runs.map(latency.streakBudgets);
+  const needed=k=>Math.max(frontiers[0][k]??0,frontiers[1][k]??0);
+  let allowance=3;
+  function reportStreaks(){
+    const missed=budget<needed(allowance);
+    $('outcome').textContent=ms(budget)+' · '+(missed?'Limit exceeded':'Within limit')+
+      ' · Longest streaks: '+runs.map((r,i)=>names[i]+' '+int(controls[i].longest)).join(' / ');
+    $('outcome').classList.toggle('over',missed);
+  }
+  function plan(k){
+    const max=Math.max(...runs.map(r=>r.n));
+    allowance=Math.max(0,Math.min(max,Math.round(k)));
+    $('streakLimit').max=max;
+    $('streakLimit').value=allowance;
+    const target=needed(allowance), start=Math.max(0,Math.min(max-12,allowance-6));
+    const scale=Math.max(1,needed(start));
+    const bars=$('budgets');
+    bars.replaceChildren();
+    bars.classList.toggle("wide",start+12>99);
+    for(let j=start;j<=Math.min(max,start+12);j++){
+      const item=document.createElement('button'), bar=document.createElement('i');
+      item.title=j+' consecutive misses · '+ms(needed(j));
+      item.setAttribute('aria-label',item.title);
+      item.setAttribute('aria-pressed',String(j===allowance));
+      bar.style.height=(needed(j)/scale*73)+'%';
+      item.append(bar,String(j));
+      item.onclick=()=>{
+        plan(j);
+        bars.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      };
+      bars.append(item);
+    }
+    $('solution').textContent=ms(target);
+    $('under').disabled=target===0;
+    if(target){
+      const i=frontiers.findIndex(values=>values[allowance]===target);
+      const {start,length}=latency.raster(runs[i],target-1,1);
+      $('limiting').textContent='At '+ms(target-1)+', '+names[i]+' misses '+int(length)+
+        ' in a row starting at #'+int(start+1)+'.';
+    }else{
+      $('limiting').textContent='Both runs already fit this allowance at zero milliseconds.';
+    }
+    reportStreaks();
+  }
 
   function update(us, reset=false) {
     $('error').textContent='';
@@ -83,6 +129,7 @@
       controls[i].over.textContent = int(run.n-count)+' / '+int(run.n);
       return int(run.n-count);
     });
+    reportStreaks();
     $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
   }
 
@@ -150,9 +197,11 @@
         const run=latency.read(JSON.parse(await input.text()));
         if (token !== tokens[i]) return;
         runs[i]=run;
+        frontiers[i]=latency.streakBudgets(run);
         loaded[i]=true;
         $('error').textContent='';
         rescale(true);
+        plan(allowance);
       } catch {
         if (token === tokens[i]) $('error').textContent='Run '+names[i]+' unchanged. Choose a valid --samples JSON file up to 4 MiB.';
       }
@@ -172,16 +221,22 @@
     $('error').textContent='';
   });
   $('full').addEventListener('change',rescale);
-  for (const option of document.querySelectorAll('[data-cover]')) {
-    option.addEventListener('click', () => {
-      const target = latency.cover(runs,option.dataset.cover);
-      if (target > limit) {
-        $('full').checked=true;
-        rescale();
-      }
-      update(target);
-    });
+  function applyBudget(us){
+    if(us>limit){$('full').checked=true;rescale()}
+    update(us);
   }
+  for(const option of document.querySelectorAll('[data-cover]')){
+    option.onclick=()=>applyBudget(latency.cover(runs,option.dataset.cover));
+  }
+  $('streakLimit').onchange=e=>plan(Number.isSafeInteger(e.target.valueAsNumber)?e.target.valueAsNumber:allowance);
+  $('useLimit').onclick=()=>applyBudget(needed(allowance));
+  $('under').onclick=()=>{
+    const us=needed(allowance);
+    if(!us)return;
+    applyBudget(us-1);
+    const i=frontiers.findIndex(values=>values[allowance]===us);
+    $('lane'+i).querySelector('button').click();
+  };
   function point(e) {
     const r=$('plot').getBoundingClientRect();
     update((e.clientX-r.left)/r.width*limit);
@@ -199,7 +254,9 @@
     $('full').checked=false;
     $('error').textContent='';
     budget=10000;
+    runs.forEach((r,i)=>{frontiers[i]=latency.streakBudgets(r)});
     rescale(true);
+    plan(3);
   });
   $('export').addEventListener('click',()=>{
     const a = document.createElement('a');
@@ -210,4 +267,5 @@
   });
   runs.forEach((_,i)=>addRow(i));
   rescale();
+  plan(3);
 })();

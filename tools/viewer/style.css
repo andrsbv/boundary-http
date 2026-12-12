@@ -119,3 +119,28 @@ nav{margin-top:9px}
  #summary{font-size:14px}
  .targets{font-size:12px}
 }
+
+.planner{padding:20px 0;border-bottom:1px solid var(--edge);scroll-margin-top:16px}
+.planner p,.planner label,.proof{font-size:13px;color:var(--muted)}
+.planner p{margin-top:9px}
+#streakLimit{width:88px;margin-inline:5px;border:1px solid var(--edge);background:var(--display);color:white;padding:7px 5px;font:15px var(--mono)}
+.plan{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:34px;margin:16px 0}
+#budgets{display:flex;gap:2px;height:135px}
+#budgets button{position:relative;flex:1;min-width:0;display:flex;align-items:end;justify-content:center;border-radius:0;padding:4px 0;border:0;background:var(--panel);font-size:12px}
+#budgets i{position:absolute;bottom:25px;width:52%;background:#758899}
+#budgets button[aria-pressed=true] i{background:var(--a)}
+#budgets button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--a)}
+#budgets button:hover i{background:var(--text)}
+#solution{display:block;font:34px/1.25 var(--mono);letter-spacing:-.06em;color:var(--a)}
+.proof p{margin:3px 0 12px}
+.proof .actions{display:flex;gap:8px;flex-wrap:wrap}
+#outcome{font:14px/1.5 var(--mono);color:var(--a)}
+#outcome.over{color:var(--b)}
+@media(max-width:800px){.plan{grid-template-columns:1fr;gap:15px}.planner .line{gap:6px}}
+#budgets.wide{height:171px}
+#budgets.wide button{font-size:11px;writing-mode:vertical-rl;align-items:center;justify-content:end}
+#budgets.wide i{bottom:50px;max-height:65%}
+@media(max-width:620px){
+ #budgets button{font-size:11px}
+ .proof button{padding-inline:8px;font-size:12px}
+}

@@ -53,6 +53,25 @@ const latency = (() => {
     }
     return {peaks, start, length};
   }
-  return {read, within, csv, cover, raster};
+  // budgets[k] = max of the minima of all windows of k + 1 submissions.
+  // A late streak longer than k exists iff the chosen budget is below this.
+  // Pop each minimum when its right span ends. Equal minima merge leftwards.
+  function streakBudgets(run) {
+    const {samples, n}=run;
+    const budgets=new Uint32Array(n+1);
+    const stack=[];
+    for(let i=0;i<=n;i++){
+      while(stack.length && (i===n || samples[stack.at(-1)]>=samples[i])){
+        const value=samples[stack.pop()];
+        const span=i-(stack.at(-1) ?? -1)-1;
+        budgets[span-1]=Math.max(budgets[span-1],value);
+      }
+      if(i<n)stack.push(i);
+    }
+    // A shorter window inside a span has at least the same minimum.
+    for(let k=n-2;k>=0;k--)budgets[k]=Math.max(budgets[k],budgets[k+1]);
+    return budgets;
+  }
+  return {read, within, csv, cover, raster, streakBudgets};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

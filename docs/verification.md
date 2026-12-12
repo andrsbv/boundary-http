@@ -62,3 +62,11 @@ python3 tools/build_viewer.py
 python3 tools/build_viewer.py --check
 node tests/test_viewer.js
 ```
+
+## Minimum budget for a run of misses
+
+For an allowance of `k` consecutive misses, every window of `k+1` submissions must include at least one request at or below the budget. The exact minimum is therefore the largest window minimum. A window longer than the entire run imposes no constraint. The requirement across both recordings is the larger of the two minima.
+
+The viewer computes all window sizes with a monotone stack. Each sample enters and leaves once. An entry's span extends to the next smaller or equal value on the right and the previous strictly smaller one on the left. A backwards maximum fills smaller windows. This costs linear time and space per recording with constant time to look up a threshold.
+
+For `k=3` the 24-client recording needs 20,518 μs. At 20,517 μs, submissions 164 through 167 are all late. The 4-client recording needs 8,311 μs. These are observations in submission order. The samples do not identify wall-clock outage duration. The Node suite checks every allowance on both recordings against a direct scan and tests all 3,279 traces of length one through seven over three distinct latencies.

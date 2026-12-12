@@ -62,6 +62,26 @@
     <div id="lane0"></div><div id="lane1"></div>
     <p>Raised marks exceeded the budget. Each column shows its slowest request. The marker reads an individual submission. These are two separate runs, each scaled to its own length.</p>
   </div>
+  <section class="planner" id="streaks" aria-labelledby="streak-title">
+    <div class="line">
+      <h2 id="streak-title">How much time prevents a burst of misses?</h2>
+      <label for="streakLimit">Allow at most <input id="streakLimit" type="number" min="0" step="1" value="3"> in a row</label>
+    </div>
+    <div class="plan">
+      <div>
+        <div id="budgets" role="group" aria-label="Maximum consecutive misses permitted"></div>
+        <p>Minimum budget for each limit, in submission order. Choose a bar or type a limit above.</p>
+      </div>
+      <div class="proof">
+        <div>Lowest budget across both runs</div>
+        <output id="solution"></output>
+        <p id="limiting"></p>
+        <div class="actions"><button id="useLimit">Apply minimum</button><button id="under">Test 1 µs less</button></div>
+      </div>
+    </div>
+    <p id="outcome" role="status"></p>
+    <p>Each group of consecutive submissions one longer than the limit must contain an on-time request. These thresholds describe the recordings only. They cannot predict future traffic.</p>
+  </section>
   <div class="more">
     <details><summary>Compare your own runs</summary>
       <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab.</p>
