@@ -11,20 +11,24 @@
 <body>
 <header><div class="wrap line">
   <a class="brand" href="https://github.com/andrsbv/boundary-http"><svg width="28" height="24" viewBox="0 0 28 24" stroke="currentColor" stroke-width="3" fill="none" aria-hidden="true"><path d="M1 20h8V4h9v16h9M1 12h26" stroke-dasharray="52 5 1 2"/></svg>Boundary HTTP</a>
-  <a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark source</a>
+  <nav><a href="#streaks">Burst limits</a><a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark</a><a href="https://andrsbv.github.io/andrsbv/#boundary">Portfolio</a></nav>
 </div></header>
 <main class="wrap">
   <div class="line intro"><div>
-    <h1>Request latency</h1>
-    <p>Compare two loopback recordings. Drag the vertical cursor to change the budget.</p></div>
+    <h1>Latency traces</h1>
+    <p>Drag the cursor to set a deadline. Step between requests to see exactly when a miss becomes a hit.</p></div>
     <div class="line actions"><button id="reset">Reset</button><button id="export">Export CSV ↓</button></div>
   </div>
   <noscript>Enable JavaScript to inspect the recordings or open the source data below.</noscript>
   <div class="chart">
     <div class="line title">
-      <h2>Cumulative share</h2>
+      <div class="zoom" role="group" aria-label="Cumulative percentage range">
+        <button data-floor="0" aria-pressed="true">All ranks</button>
+        <button data-floor="95" aria-pressed="false">Top 5%</button>
+        <button data-floor="99" aria-pressed="false">Top 1%</button>
+      </div>
       <div class="legend"><span id="legend0"></span><span id="legend1"></span></div>
-      <label><input type="checkbox" id="full"> Full tail</label>
+      <label><input type="checkbox" id="full"> Full time span</label>
     </div>
     <div class="scope">
     <div class="plot" id="plot" aria-hidden="true">
@@ -36,9 +40,10 @@
       <span>Within budget</span>
       <span>A<output id="live0"></output></span>
       <span>B<output id="live1"></output></span>
+      <p id="scaleInfo"></p>
     </div></div>
     <div class="adjust">
-      <label for="budget">Time budget</label>
+      <div class="steps"><button id="prevSample" aria-label="Previous distinct latency">←</button><label for="budget">Budget</label><button id="nextSample" aria-label="Next distinct latency">→</button></div>
       <input id="budget" type="range" min="0" step="1" max="25000" value="10000">
       <div class="numeric"><input id="ms" aria-label="Time budget in milliseconds" type="number" min="0" step="0.001" value="10"> ms</div>
     </div>
@@ -90,7 +95,7 @@ python3 tools/benchmark.py --concurrency 8 --samples &gt; run.json</pre>
       <p>Load up to 100,000 measurements per run, 4 MiB per file and 60 seconds per sample. The viewer recalculates percentiles from the samples and accepts no remote URLs.</p>
     </details>
     <details><summary>How to read the chart</summary>
-      <p>Each line counts the share of requests at or below the selected time. The default scale ends just beyond the slower p95. Switch on the full tail to include every sample. The table always counts all samples. Select 95% or 99% to find the smallest measured time budget that covers at least that share of requests in each run.</p>
+      <p>Each line counts the share of requests at or below the selected time. The default scale ends just beyond the slower p95. Switch on the full time span to include every sample. Top 5% magnifies the 95–100% range of the cumulative share. Top 1% shows 99–100%. Points below the scale are hidden. Use the arrow buttons to step to a distinct measured time from either recording. The table always counts all samples. Select 95% or 99% to find the smallest measured time budget that covers at least that share of requests in each run.</p>
       <p>Each median averages the middle pair for an even sample count. The 95th and 99th percentiles use nearest rank. Measurements include Python client time, a fresh TCP connection and a verified response. CSV rows use submission order within each run.</p>
     </details>
   </div>

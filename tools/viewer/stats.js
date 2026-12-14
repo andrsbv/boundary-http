@@ -72,6 +72,22 @@ const latency = (() => {
     for(let k=n-2;k>=0;k--)budgets[k]=Math.max(budgets[k],budgets[k+1]);
     return budgets;
   }
-  return {read, within, csv, cover, raster, streakBudgets};
+  // Find the nearest distinct measured value on either side of the cursor.
+  // Times are integer microseconds, so within(t-1) excludes all ties at t.
+  function adjacent(runs, us, direction) {
+    const next = direction === 1;
+    const candidates = runs.map(r => {
+      const at = within(r, next ? us : us-1);
+      return r.sorted[next ? at : at-1];
+    }).filter(Number.isFinite);
+    if (!candidates.length) return null;
+    return (next ? Math.min : Math.max)(...candidates);
+  }
+  function height(count, total, floor) {
+    // Keep a point at the lower edge. Never invent a point for an offscreen rank.
+    const value = count*100 - floor*total;
+    return value < 0 ? null : value/((100-floor)*total);
+  }
+  return {read, within, csv, cover, raster, streakBudgets, adjacent, height};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

@@ -5,7 +5,7 @@
   const loaded = [false,false];
   const tokens = [0,0];
   const controls = [];
-  let budget = 10000, limit;
+  let budget = 10000, limit, floor = 0;
   const int = n => n.toLocaleString('en-US');
   const ms = us => Number((us/1000).toFixed(4)) + ' ms';
   const pct = (n,total) => n && n < total && n/total >= .9995 ? '>99.9%' :
@@ -36,7 +36,7 @@
       const width=c.width/streak.peaks.length;
       streak.peaks.forEach((v,k)=>{
         const late=v>budget;
-        ctx.fillStyle=late ? (i?'#ffaa66':'#52e2e1'):'#495463';
+        ctx.fillStyle=late ? (i?'#ff9660':'#bcf474'):'#4a524f';
         const h=late ? 32+32*v/Math.max(1,run.max) : 9;
         ctx.fillRect(Math.floor(k*width),66-h,Math.max(1,Math.ceil(width)-1),h);
       });
@@ -119,10 +119,19 @@
     $('ms').value = budget/1000;
     $('fill').style.width = budget/limit*100+'%';
     $('cursor').style.left = budget/limit*100+'%';
+    const below = [];
+    for (const [id, direction] of [['prevSample',-1],['nextSample',1]]) {
+      const t=latency.adjacent(runs,budget,direction);
+      $(id).disabled=t===null;
+      $(id).title=t===null ? 'End of recording' : 'Go to '+ms(t);
+    }
     const late = runs.map((run,i) => {
       const count = latency.within(run, budget);
       $('dot'+i).style.left = budget/limit*100+'%';
-      $('dot'+i).style.bottom = count/run.n*100+'%';
+      const height=latency.height(count,run.n,floor);
+      $('dot'+i).hidden=height===null;
+      if(height===null) below.push(names[i]);
+      else $('dot'+i).style.bottom=height*100+'%';
       controls[i].within.textContent = pct(count,run.n);
       $('live'+i).textContent=controls[i].within.textContent;
       lanes[i](reset);
@@ -130,6 +139,8 @@
       return int(run.n-count);
     });
     reportStreaks();
+    $('scaleInfo').textContent = below.length ? below.join(' + ')+' below '+floor+'%' :
+      'Vertical range '+floor+'–100%';
     $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
   }
 
@@ -147,15 +158,30 @@
       tick.style.left = (i*20)+'%';
       $('axis').append(tick);
     }
-    // An empirical CDF sampled at 1,001 x coordinates. Counts use the original times.
+    document.querySelectorAll('.ticks span').forEach((tick,i)=>{
+      tick.textContent=(100-i*(100-floor)/4)+'%';
+    });
+    document.querySelectorAll('[data-floor]').forEach(btn=>{
+      btn.setAttribute('aria-pressed',String(Number(btn.dataset.floor)===floor));
+    });
+    // The first visible step crosses the floor at an observed time.
+    // Sample the remaining staircase at up to 1,001 screen coordinates.
     runs.forEach((run,i) => {
-      let path = 'M0 300', previous = 0;
-      for (let x=0;x<=1000;x++) {
-        const n = latency.within(run, limit*x/1000);
-        if (n !== previous) path += 'H'+x+'V'+(300-300*n/run.n).toFixed(3);
-        previous=n;
+      const edge = floor ? run.sorted[Math.ceil(run.n*floor/100)-1] : 0;
+      let path = '';
+      if (edge <= limit) {
+        const start=1000*edge/limit;
+        let previous=latency.within(run,edge);
+        const y=n=>(300*(1-latency.height(n,run.n,floor))).toFixed(3);
+        path='M'+start+' 300V'+y(previous);
+        for (let x=Math.floor(start)+1;x<=1000;x++) {
+          const n = latency.within(run, limit*x/1000);
+          if (n>previous) path += 'H'+x+'V'+y(n);
+          previous=n;
+        }
+        path+='H1000';
       }
-      $('curve'+i).setAttribute('d', path+'H1000');
+      $('curve'+i).setAttribute('d',path);
       controls[i].title.textContent = names[i]+'  /  '+run.clients+' client'+(run.clients===1?'':'s');
       $('legend'+i).textContent = controls[i].title.textContent;
       controls[i].info.textContent = (loaded[i] ? 'Local file' : 'Recorded') + ' · '+int(run.bytes)+' B';
@@ -225,6 +251,19 @@
     if(us>limit){$('full').checked=true;rescale()}
     update(us);
   }
+  for (const option of document.querySelectorAll('[data-floor]')) {
+    option.onclick=()=>{
+      floor=Number(option.dataset.floor);
+      if(floor) $('full').checked=true;
+      rescale();
+    };
+  }
+  for (const [id,direction] of [['prevSample',-1],['nextSample',1]]) {
+    $(id).onclick=()=>{
+      const t=latency.adjacent(runs,budget,direction);
+      if(t!==null) applyBudget(t);
+    };
+  }
   for(const option of document.querySelectorAll('[data-cover]')){
     option.onclick=()=>applyBudget(latency.cover(runs,option.dataset.cover));
   }
@@ -251,6 +290,7 @@
   });
   $('reset').addEventListener('click',()=>{
     runs.forEach((r,i)=>{ tokens[i]++; loaded[i]=false; runs[i]=latency.read(recordings[i]); });
+    floor=0;
     $('full').checked=false;
     $('error').textContent='';
     budget=10000;

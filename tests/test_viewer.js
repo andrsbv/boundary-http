@@ -75,3 +75,18 @@ for(const run of runs){
   }
 }
 console.log('Checked every streak allowance on both runs and',checked,'small traces.');
+
+// Zoom changes geometry only. Stepping skips duplicate values across traces.
+const pairs=[equal,stats.read(data([0,20,25,30,50]))];
+for(let t=0;t<=55;t++){
+  const unique=[0,10,20,25,30,50];
+  assert.equal(stats.adjacent(pairs,t,1),unique.find(n=>n>t)??null);
+  assert.equal(stats.adjacent(pairs,t,-1),unique.filter(n=>n<t).at(-1)??null);
+}
+for(const floor of [0,95,99]){
+  for(let n=0;n<=1000;n++){
+    const y=stats.height(n,1000,floor);
+    if(n<10*floor)assert.equal(y,null);
+    else assert.equal(y,(n-10*floor)/(1000-10*floor));
+  }
+}
