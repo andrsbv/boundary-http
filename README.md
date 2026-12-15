@@ -12,6 +12,8 @@ The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.
 
 [**Find a budget for consecutive misses**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html#streaks). Allow three late submissions in a row. The minimum across these two runs is **20.518 ms**. Reduce it by one microsecond and requests 164 through 167 in B all miss. [Algorithm and checks](docs/verification.md#minimum-budget-for-a-run-of-misses)
 
+**Jump to widest gap** finds the earliest deadline with the largest difference in completion rates. At 3.200 ms, 983 of 1,000 requests in A finished on time, compared with 59 in B. The 92.4 percentage point gap describes these recordings. The calculation counts tied observations together and works with unequal sample sizes.
+
 **Inspect the slowest 1%.** Select Top 1% to magnify the last percentile. The cursor stays at the current deadline. Use the two arrows to visit the next or previous distinct measured time across both recordings. Ties move together and all counts still use the complete sample.
 
 To compare your own measurements, build the server on Linux and record two files. Open the [viewer](docs/latency.html) locally or use the hosted version. Choose **Load A** and **Load B**. The browser reads both files locally.

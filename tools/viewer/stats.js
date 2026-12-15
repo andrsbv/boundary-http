@@ -88,6 +88,26 @@ const latency = (() => {
     const value = count*100 - floor*total;
     return value < 0 ? null : value/((100-floor)*total);
   }
-  return {read, within, csv, cover, raster, streakBudgets, adjacent, height};
+  // Maximum absolute distance between two empirical CDFs. A single merge
+  // visits tied observations together, so an intermediate rank cannot win.
+  // The largest cross product is 10^10, safely below the exact integer limit.
+  function widestGap([a,b]) {
+    let i=0, j=0, distance=0, us=0, countA=0, countB=0;
+    while(i<a.n || j<b.n){
+      const t=Math.min(a.sorted[i] ?? Infinity,b.sorted[j] ?? Infinity);
+      while(a.sorted[i]===t)i++;
+      while(b.sorted[j]===t)j++;
+      const gap=Math.abs(i*b.n-j*a.n);
+      if(gap>distance){
+        distance=gap;
+        us=t;
+        countA=i;
+        countB=j;
+      }
+    }
+    if (!distance) { countA=within(a,0); countB=within(b,0); }
+    return {us, countA, countB, pp:100*distance/(a.n*b.n)};
+  }
+  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

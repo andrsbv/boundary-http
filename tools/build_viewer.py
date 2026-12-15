@@ -27,7 +27,7 @@ def build():
     digest = base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
     return ((ASSETS / "index.html").read_text(encoding="utf-8")
             .replace("@@HASH@@", digest)
-            .replace("@@STYLE@@", (ASSETS / "style.css").read_text(encoding="utf-8"))
+            .replace("@@STYLE@@", (ASSETS / "type.css").read_text(encoding="utf-8") + "\n" + (ASSETS / "style.css").read_text(encoding="utf-8"))
             .replace("@@SCRIPT@@", js))
 
 

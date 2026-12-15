@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-@@HASH@@'; base-uri 'none'; form-action 'none'">
-<title>Boundary HTTP · Latency explorer</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-@@HASH@@'; base-uri 'none'; form-action 'none'">
+<title>Boundary HTTP | Latency traces</title>
 <style>@@STYLE@@</style>
 </head>
 <body>
@@ -16,8 +16,8 @@
 <main class="wrap">
   <div class="line intro"><div>
     <h1>Latency traces</h1>
-    <p>Drag the cursor to set a deadline. Step between requests to see exactly when a miss becomes a hit.</p></div>
-    <div class="line actions"><button id="reset">Reset</button><button id="export">Export CSV ↓</button></div>
+    <p>Drag the deadline across both recordings. See how many requests each run completes in time.</p></div>
+    <div class="line actions"><button id="reset">Reset</button><button id="export">Export CSV</button></div>
   </div>
   <noscript>Enable JavaScript to inspect the recordings or open the source data below.</noscript>
   <div class="chart">
@@ -54,6 +54,10 @@
       <button data-cover="p95" aria-label="Cover at least 95% in each run">95%</button>
       <button data-cover="p99" aria-label="Cover at least 99% in each run">99%</button>
     </div>
+  </div>
+  <div class="separation">
+    <button type="button" id="widest">Jump to widest gap</button>
+    <output id="gapReading" aria-live="polite"></output>
   </div>
   <div class="compare">
     <div class="labels" aria-hidden="true"><span>Recording</span><span>Within budget</span><span>Over budget</span><span>Median</span><span>p95</span><span>p99</span><span>Replace</span></div>

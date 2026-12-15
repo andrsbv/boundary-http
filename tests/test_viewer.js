@@ -90,3 +90,21 @@ for(const floor of [0,95,99]){
     else assert.equal(y,(n-10*floor)/(1000-10*floor));
   }
 }
+
+// Compare the merge against direct counts, including equal sample times,
+// unequal recording lengths and a tie for the earliest largest gap.
+for(const pair of [[equal,equal],[stats.read(data([0,0,4])),stats.read(data([0,0,4]))],[stripe,equal],[runs[1],runs[0]],runs,
+  [stats.read(data([0,2])),stats.read(data([1,1]))],
+  [stats.read(data([0,0,3])),stats.read(data([0,2,2,4]))]]){
+  const [a,b]=pair, gap=stats.widestGap(pair);
+  let best=0, time=0;
+  for(const t of [...new Set([...a.samples,...b.samples])].sort((x,y)=>x-y)){
+    const delta=Math.abs(a.samples.filter(x=>x<=t).length*b.n-b.samples.filter(x=>x<=t).length*a.n);
+    if(delta>best){best=delta; time=t;}
+  }
+  assert.equal(gap.us,time);
+  assert.equal(gap.pp,100*best/(a.n*b.n));
+  assert.equal(gap.countA,stats.within(a,time));
+  assert.equal(gap.countB,stats.within(b,time));
+}
+console.log('Largest recorded completion gap', stats.widestGap(runs));

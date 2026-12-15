@@ -36,7 +36,7 @@
       const width=c.width/streak.peaks.length;
       streak.peaks.forEach((v,k)=>{
         const late=v>budget;
-        ctx.fillStyle=late ? (i?'#ff9660':'#bcf474'):'#4a524f';
+        ctx.fillStyle=late ? (i?'#FFC567':'#F2F7FA'):'#506776';
         const h=late ? 32+32*v/Math.max(1,run.max) : 9;
         ctx.fillRect(Math.floor(k*width),66-h,Math.max(1,Math.ceil(width)-1),h);
       });
@@ -141,10 +141,26 @@
     reportStreaks();
     $('scaleInfo').textContent = below.length ? below.join(' + ')+' below '+floor+'%' :
       'Vertical range '+floor+'–100%';
-    $('summary').textContent = 'Over ' + ms(budget) + '  ·  A ' + late[0] + '   /   B ' + late[1];
+    $('summary').textContent = 'Misses at ' + ms(budget) + '     A ' + late[0] + '   /   B ' + late[1];
   }
 
+  function measureGap(){
+    const gap=latency.widestGap(runs);
+    const digits=gap.pp<.01?gap.pp.toPrecision(2):String(Number(gap.pp.toFixed(2)));
+    $('widest').disabled=gap.pp===0;
+    $('gapReading').textContent=gap.pp===0 ? 'Both traces have identical completion fractions at every deadline.' :
+      'At '+ms(gap.us)+', A finishes '+int(gap.countA)+' of '+int(runs[0].n)+
+      ' and B finishes '+int(gap.countB)+' of '+int(runs[1].n)+'. Gap of '+digits+' percentage points.';
+    $('widest').onclick=()=>{
+      floor=0;
+      $('full').checked=gap.us>limit || $('full').checked;
+      rescale();
+      applyBudget(gap.us);
+      $('budget').focus({preventScroll:true});
+    };
+  }
   function rescale(reset=false) {
+    if(reset===true)measureGap();
     const peak = Math.max(...runs.map(r => $('full').checked ? r.max : r.p95));
     const scale = Math.pow(10, Math.floor(Math.log10(Math.max(1, peak))));
     const increment = Math.max(5, scale/2);
@@ -184,7 +200,7 @@
       $('curve'+i).setAttribute('d',path);
       controls[i].title.textContent = names[i]+'  /  '+run.clients+' client'+(run.clients===1?'':'s');
       $('legend'+i).textContent = controls[i].title.textContent;
-      controls[i].info.textContent = (loaded[i] ? 'Local file' : 'Recorded') + ' · '+int(run.bytes)+' B';
+      controls[i].info.textContent = (loaded[i] ? 'Local file' : 'Recorded') + '  '+int(run.bytes)+' B';
       for (const key of ['p50','p95','p99']) controls[i][key].textContent=ms(run[key]);
     });
     $('warning').textContent = runs[0].bytes !== runs[1].bytes ?
@@ -306,6 +322,7 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
   runs.forEach((_,i)=>addRow(i));
+  measureGap();
   rescale();
   plan(3);
 })();
