@@ -108,6 +108,15 @@ const latency = (() => {
     if (!distance) { countA=within(a,0); countB=within(b,0); }
     return {us, countA, countB, pp:100*distance/(a.n*b.n)};
   }
-  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap};
+  function settings(params) {
+    const integer=(key,max,fallback)=>{
+      const text=params.get(key);
+      return /^\d{1,5}$/.test(text) && Number(text)<=max ? Number(text) : fallback;
+    };
+    const floor=integer('floor',99,0);
+    return {us:integer('us',60000,10000),floor:[95,99].includes(floor)?floor:0,
+            full:params.get('full')==='1',streak:integer('streak',1000,3)};
+  }
+  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap, settings};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

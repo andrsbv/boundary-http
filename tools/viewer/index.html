@@ -17,7 +17,7 @@
   <div class="line intro"><div>
     <h1>Latency traces</h1>
     <p>Drag the deadline across both recordings. See how many requests each run completes in time.</p></div>
-    <div class="line actions"><button id="reset">Reset</button><button id="export">Export CSV</button></div>
+    <div class="line actions"><a id="readingLink" hidden>Link to view</a><button id="reset">Reset</button><button id="export">Export CSV</button></div>
   </div>
   <noscript>Enable JavaScript to inspect the recordings or open the source data below.</noscript>
   <div class="chart">
@@ -93,7 +93,7 @@
   </section>
   <div class="more">
     <details><summary>Compare your own runs</summary>
-      <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab.</p>
+      <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab. Links to a view are available only for the two built-in recordings.</p>
       <pre>make
 python3 tools/benchmark.py --concurrency 8 --samples &gt; run.json</pre>
       <p>Load up to 100,000 measurements per run, 4 MiB per file and 60 seconds per sample. The viewer recalculates percentiles from the samples and accepts no remote URLs.</p>

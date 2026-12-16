@@ -34,7 +34,7 @@ input{accent-color:var(--a)}
 #legend0,#run0 h3,.meter span:nth-child(2),#lane0 b{color:var(--a)}
 #legend1,#run1 h3,.meter span:nth-child(3),#lane1 b{color:var(--b)}
 .scope{display:grid;grid-template-columns:minmax(0,1fr) 225px;align-items:center;gap:44px;padding:24px 24px 34px 66px}
-.plot{position:relative;cursor:crosshair;touch-action:none;user-select:none;height:clamp(218px,28vh,350px);background-size:4% 5%;background-image:linear-gradient(#1d3545 1px,transparent 1px),linear-gradient(90deg,#1d3545 1px,transparent 1px)}
+.plot{position:relative;cursor:crosshair;touch-action:none;user-select:none;height:clamp(218px,28vh,350px)}
 .plot svg,.plot #fill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 #fill{background:#c2d2e30b}
 .plot path{stroke:#506776;fill:none;vector-effect:non-scaling-stroke}
@@ -196,3 +196,4 @@ header nav{font:15px var(--text-face)}
 #widest:disabled{color:var(--muted);text-decoration:none}
 :focus-visible{outline-color:var(--b)}
 @media(max-width:560px){.intro p{font-size:15px}.separation{gap:0}.meter span:first-child{font-size:13px}}
+#readingLink{font-size:14px;padding-block:9px}

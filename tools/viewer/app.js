@@ -69,7 +69,25 @@
   const frontiers=runs.map(latency.streakBudgets);
   const needed=k=>Math.max(frontiers[0][k]??0,frontiers[1][k]??0);
   let allowance=3;
+  // Only the public recordings can be replayed from a URL. Local filenames,
+  // samples and custom-run measurements never reach a permalink.
+  function linkReading(){
+    const link=$('readingLink');
+    link.hidden=loaded.some(Boolean);
+    if(link.hidden){
+      link.removeAttribute('href');
+      return;
+    }
+    const target=new URL(location.href);
+    target.hash='';
+    const q=new URLSearchParams({us:budget,floor,full:Number($('full').checked),streak:allowance});
+    const stamp=target.searchParams.get('v');
+    if(/^[a-f0-9]{10}$/.test(stamp||''))q.set('v',stamp);
+    target.search=q.toString();
+    link.href=target.href;
+  }
   function reportStreaks(){
+    linkReading();
     const missed=budget<needed(allowance);
     $('outcome').textContent=ms(budget)+' · '+(missed?'Limit exceeded':'Within limit')+
       ' · Longest streaks: '+runs.map((r,i)=>names[i]+' '+int(controls[i].longest)).join(' / ');
@@ -322,7 +340,14 @@
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
   runs.forEach((_,i)=>addRow(i));
+  const params=new URLSearchParams(location.search);
+  const initial=latency.settings(params);
+  floor=initial.floor;
+  budget=initial.us;
+  $('full').checked=initial.full;
   measureGap();
   rescale();
-  plan(3);
+  // The chosen budget may exceed the default scale of the fixed recordings.
+  if(initial.us>limit)applyBudget(initial.us);
+  plan(initial.streak);
 })();

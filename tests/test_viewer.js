@@ -108,3 +108,15 @@ for(const pair of [[equal,equal],[stats.read(data([0,0,4])),stats.read(data([0,0
   assert.equal(gap.countB,stats.within(b,time));
 }
 console.log('Largest recorded completion gap', stats.widestGap(runs));
+
+const state = text => stats.settings(new URLSearchParams(text));
+assert.deepEqual(state(''),{us:10000,floor:0,full:false,streak:3});
+assert.deepEqual(state('us=3200&floor=99&full=1&streak=0'),
+                 {us:3200,floor:99,full:true,streak:0});
+assert.deepEqual(state('us=60000&floor=95&full=0&streak=1000'),
+                 {us:60000,floor:95,full:false,streak:1000});
+for (const invalid of ['us=60001&floor=94&full=true&streak=1001','us=-1&floor=x&streak=1.5',
+                       'us=1e3&floor=33&full=0&streak=-2','us=&floor=&streak=']) {
+  assert.deepEqual(state(invalid),state(''));
+}
+assert.equal(state('us=0').us,0);
