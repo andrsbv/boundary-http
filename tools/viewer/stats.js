@@ -134,8 +134,55 @@ const latency = (() => {
     return {minimum,maximum:m,reference:{at_least:String(hits),all:String(total)}};
   }
 
-  function orderPercent({at_least,all}) {
-    const hits=BigInt(at_least), total=BigInt(all);
+  // Choose b occupied gaps. A positive composition distributes the misses.
+  // Return actual placement counts, including the choice of gaps, so the
+  // conditional denominators sum to all C(n,m) placements.
+  function burstReference(n,m,b,length) {
+    const g=n-m+1;
+    if(!bounded(n,1,100000)||!bounded(m,0,n)||!bounded(length,0,n)||
+       !bounded(b,Number(m>0),Math.min(m,g)))throw Error("Invalid burst counts");
+    if(n>4096)return {few_bursts:null,fixed_bursts:null};
+    let all=1n;
+    for(let k=1;k<=Math.min(m,n-m);k++)all=all*BigInt(n-k+1)/BigInt(k);
+    let ways=m?BigInt(g):1n, few=ways;
+    for(let i=1;i<b;i++) {
+      ways=ways*BigInt((g-i)*(m-i))/BigInt(i*(i+1));
+      few+=ways;
+    }
+    let hits=ways;
+    if(!m)hits=BigInt(length===0);
+    else if((length-1)*b>=m) {
+      // Move length-1 extra misses into each of j chosen nonempty gaps.
+      // A running ratio removes those misses without repeated factorials.
+      let choose=1n,remaining=ways,removed=0;
+      hits=0n;
+      for(let j=1;j<=b&&j*(length-1)<=m-b;j++) {
+        choose=choose*BigInt(b-j+1)/BigInt(j);
+        while(removed<j*(length-1)){
+          remaining=remaining*BigInt(m-b-removed)/BigInt(m-1-removed);
+          removed++;
+        }
+        hits+=(j%2?1n:-1n)*choose*remaining;
+      }
+    }
+    return {few_bursts:{at_most:String(few),all:String(all)},
+            fixed_bursts:{at_least:String(hits),all:String(ways)}};
+  }
+
+  function burstStats(values,us){
+    let count=0, longest=0, current=0;
+    for(const t of values) {
+      if(t>us){
+        if(!current)count++;
+        current++;
+        longest=Math.max(longest,current);
+      }else current=0;
+    }
+    return {count,longest};
+  }
+
+  function orderPercent({at_least,at_most,all}) {
+    const hits=BigInt(at_least??at_most), total=BigInt(all);
     if(hits===0n)return '0%';
     if(hits===total)return '100%';
     const value=Number((1000000n*hits+total/2n)/total);
@@ -153,6 +200,6 @@ const latency = (() => {
     return {us:integer('us',60000,10000),floor:[95,99].includes(floor)?floor:0,
             full:params.get('full')==='1',streak:integer('streak',1000,3)};
   }
-  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap, settings, orderReference, orderPercent};
+  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap, settings, orderReference, orderPercent, burstReference, burstStats};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

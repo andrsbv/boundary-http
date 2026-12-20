@@ -153,3 +153,53 @@ for(const values of [[0,0,0],[2,-1,1],[1,2,1],[2,1,1.5],[100001,1,1]]){
   assert.throws(()=>stats.orderReference(...values));
 }
 console.log('Order reference verified on all 8,190 nonempty binary sequences through length 12 and two recordings.');
+
+// Joint enumeration verifies both denominators and inclusive tails, including
+// all-on-time and all-late traces. This does not call the Python implementation.
+for(let n=1;n<=12;n++){
+  const cases=new Map();
+  for(let mask=0;mask<2**n;mask++){
+    const bits=mask.toString(2).padStart(n,'0');
+    const sizes=(bits.match(/1+/g)||[]).map(x=>x.length);
+    const m=bits.split("1").length-1, count=sizes.length, longest=Math.max(0,...sizes);
+    assert.deepEqual(stats.burstStats(Array.from(bits,Number),0),{count,longest});
+    if(!cases.has(m))cases.set(m,[]);
+    cases.get(m).push({count,longest});
+  }
+  for(const [m,all] of cases){
+    for(const b of new Set(all.map(r=>r.count))){
+      const same=all.filter(x=>x.count===b);
+      const few=all.filter(x=>x.count<=b).length;
+      for(let length=0;length<=n;length++){
+        const hits=same.filter(x=>x.longest>=length).length;
+        assert.deepEqual(stats.burstReference(n,m,b,length),{
+          few_bursts:{at_most:String(few),all:String(all.length)},
+          fixed_bursts:{at_least:String(hits),all:String(same.length)}
+        });
+      }
+    }
+  }
+}
+const original=stats.burstReference(1000,453,224,15);
+assert.equal(stats.orderPercent(original.fixed_bursts),'1.3379%');
+assert.equal(stats.orderPercent(original.few_bursts),'0.1217%');
+assert.deepEqual(stats.burstReference(4097,24,7,12),{few_bursts:null,fixed_bursts:null});
+for(const bad of [[5,4,3,1],[0,0,0,0],[1,1,0,1],[2,0,1,0],[5,4,1,1.2]]) {
+  assert.throws(()=>stats.burstReference(...bad));
+}
+const csv=require('node:fs').readFileSync(require('node:path').join(__dirname,'../docs/traces/bursts.csv'),'utf8');
+for(const line of csv.trim().split('\n').slice(1)){
+  const [pair,c,m,b,l,first,unconditional,few,fixed]=line.split(',');
+  const source=pair==='original'?require('../docs/traces/c'+c+'.json'):require('../docs/traces/pairs/pair'+pair+'-c'+c+'.json');
+  const r=stats.read(source);
+  const late=r.n-stats.within(r,10000);
+  assert.equal(late,+m);
+  assert.deepEqual(stats.burstStats(r.samples,10000),{count:+b,longest:+l});
+  assert.equal(stats.raster(r,10000,10).start+1,+first);
+  const tails=stats.burstReference(r.n,+m,+b,+l);
+  const check=(ref,value)=>assert.ok(Math.abs(Number(ref.at_least??ref.at_most)/Number(ref.all)-Number(value))<1e-11);
+  check(tails.few_bursts,few);
+  check(tails.fixed_bursts,fixed);
+  check(stats.orderReference(r.n,+m,+l).reference,unconditional);
+}
+console.log('Burst distribution verified on all binary sequences through length 12 and 14 recorded runs.');

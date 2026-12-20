@@ -2,6 +2,10 @@
 
 Un laboratorio de sistemas en C++20 para entender cómo funciona un servidor HTTP en Linux: reactor `epoll`, sockets no bloqueantes, pool de workers, control de carga y acceso a archivos por descriptores.
 
+## ¿Se repite una racha larga?
+
+[Compara seis nuevas parejas de grabaciones](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?pair=3&us=10000#order). Selecciona la 3 y luego la 6. Con 24 clientes, hubo 402 y 406 solicitudes fuera del plazo de 10 ms. Aun así, la racha más larga pasó de 14 a 7 solicitudes. Puedes fijar también la cantidad de rachas y descargar los recuentos exactos. [Consulta el método y los datos](bursts.md).
+
 ## ¿Qué cambia si se reordenan los mismos retrasos?
 
 [Explora las rachas](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?us=10000#order). Con 24 clientes, 453 de las 1.000 solicitudes superaron los 10 ms. La racha más larga empezó en la solicitud 157 y duró 15 solicitudes. Solo el 0,3340 % de las distribuciones posibles de esos 453 retrasos tiene una racha igual o mayor si todas las posiciones son equiprobables. Con cuatro clientes la racha máxima fue de una solicitud.

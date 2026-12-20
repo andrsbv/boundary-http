@@ -6,6 +6,10 @@ A C++20 HTTP server for Linux with an epoll reactor, a bounded file worker pool 
 
 [![Verify](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml/badge.svg)](https://github.com/andrsbv/boundary-http/actions/workflows/ci.yml)
 
+## Does a long burst repeat?
+
+[**Replay the six new pairs**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?pair=3&us=10000#order). Select Pair 3, then Pair 6. With 24 clients, 402 and 406 requests missed the same 10 ms deadline. The longest streak dropped from 14 to 7. The viewer lets you hold the number of bursts fixed too. [All 12 new recordings, exact counts and reproduction steps](docs/bursts.md).
+
 ## How many requests took longer than 10 ms?
 
 The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit or select **99%** to find the smallest budget covering that share of requests in each recording. At 10 ms, jump to the longest streak in B. Submissions 157 through 171 all ran late. Inspect individual requests with the arrow keys or export their times as CSV. These are individual loopback runs on a shared machine.
@@ -39,7 +43,7 @@ The client checks the HTTP status and compares the whole body on every request. 
 | A descriptor is closed and reused | Connection generations prevent late work from reaching the new client |
 | A run appears fast | The loopback benchmark checks response status and every response body |
 
-The repository includes 24 black-box socket tests, two benchmark tests, three order-reference tests, 51 core checks, raw latency recordings and reproducible verification commands below.
+The repository includes 24 black-box socket tests, two benchmark tests, six tests of streak and burst counts, 51 core checks, raw latency recordings and reproducible verification commands below.
 
 C++20 · Linux · Standard library + Linux APIs · MIT · Experimental 0.1.0
 

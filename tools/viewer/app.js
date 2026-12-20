@@ -1,7 +1,9 @@
 (() => {
   const $ = id => document.getElementById(id);
   const names = ['A','B'];
-  const runs = recordings.map(latency.read);
+  const requestedPair=new URLSearchParams(location.search).get('pair');
+  let activePair=/^[1-6]$/.test(requestedPair)?Number(requestedPair):0;
+  const runs=pairs[activePair].map(latency.read);
   const loaded = [false,false];
   const tokens = [0,0];
   const controls = [];
@@ -82,6 +84,7 @@
     const target=new URL(location.href);
     target.hash='';
     const q=new URLSearchParams({us:budget,floor,full:Number($('full').checked),streak:allowance});
+    if(activePair) q.set('pair',activePair);
     const stamp=target.searchParams.get('v');
     if(/^[a-f0-9]{10}$/.test(stamp||''))q.set('v',stamp);
     target.search=q.toString();
@@ -130,10 +133,49 @@
     reportStreaks();
   }
 
+  function choosePair(i){
+    const keep=budget;
+    activePair=i;
+    runs.forEach((_,j)=>{
+      tokens[j]++;
+      loaded[j]=false;
+      runs[j]=latency.read(pairs[i][j]);
+      frontiers[j]=latency.streakBudgets(runs[j]);
+    });
+    rescale(true);
+    if(keep>limit)applyBudget(keep);
+    plan(allowance);
+  }
+  const pairBars=pairs.map((pair,i)=>{
+    const button=document.createElement('button'), tag=document.createElement('span');
+    const value=document.createElement('b'), bar=document.createElement('i');
+    bar.setAttribute('aria-hidden','true');
+    tag.textContent=i?'Pair '+i:'First';
+    button.append(tag,bar,value);
+    button.onclick=()=>choosePair(i);
+    $('pairs').append(button);
+    return {button,bar,value};
+  });
+  function showPairs(){
+    const lengths=pairs.map(pair=>latency.burstStats(pair[1].samples.values,budget).longest);
+    const max=Math.max(1,...lengths);
+    const own=loaded.some(Boolean);
+    pairBars.forEach(({button,value,bar},i)=>{
+      value.textContent=int(lengths[i]);
+      bar.style.height=String(40*lengths[i]/max)+'px';
+      button.setAttribute('aria-pressed',String(!own&&i===activePair));
+      button.setAttribute('aria-label',(i?'Pair '+i:'Original pair')+', longest streak with 24 clients: '+lengths[i]);
+    });
+    $('pairNote').textContent=own?
+      'Local input active. Choosing a published pair replaces both runs.':
+      (activePair?'Pair '+activePair:'Original pair')+' · '+(activePair&&activePair%2===0?'B ran first':'A ran first')+
+      ' · A has 4 clients and B has 24. Both used 1,000 requests.';
+  }
+
   const orderRows=[];
   for(const name of names){
     const record=document.createElement('dl');
-    const fields=['Misses','Longest streak','Possible range','Share of orders'].map(label=>{
+    const fields=['Misses','Longest streak','Possible range','Share of orders','Bursts','Few bursts','Same burst count'].map(label=>{
       const block=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd');
       dt.textContent=label;
       block.append(dt,dd);
@@ -154,16 +196,23 @@
     $('orderSlider').setAttribute('aria-valuetext',ms(budget));
     $('orderTime').textContent=ms(budget);
     $('orderReset').disabled=limit<10000;
+    showPairs();
     orderReport=runs.map((run,i)=>{
       const m=run.n-latency.within(run,budget), longest=controls[i].longest;
       const stats=latency.orderReference(run.n,m,longest);
-      const [misses,observed,range,share]=orderRows[i];
+      const {count:bursts}=latency.burstStats(run.samples,budget);
+      const tails=latency.burstReference(run.n,m,bursts,longest);
+      const [misses,observed,range,share,blocks,few,fixed]=orderRows[i];
+      blocks.textContent=int(bursts);
+      few.textContent=tails.few_bursts?latency.orderPercent(tails.few_bursts):'Over 4,096';
+      fixed.textContent=tails.fixed_bursts?latency.orderPercent(tails.fixed_bursts):'Over 4,096';
       misses.textContent=int(m)+' / '+int(run.n);
       observed.textContent=int(longest);
       range.textContent=stats.minimum===stats.maximum?int(m):int(stats.minimum)+'–'+int(m);
       share.textContent=stats.reference?latency.orderPercent(stats.reference):'Over 4,096';
       return {run:names[i],deadline_us:budget,n:run.n,misses:m,longest,
-              first_start:controls[i].first,...stats};
+              first_start:controls[i].first,...stats,bursts,...tails,
+              pair:loaded.some(Boolean)?null:activePair};
     });
     $('orderNote').textContent=(orderReport.some(r=>!r.reference)?
       'Exact shares are available up to 4,096 requests per run. Larger runs still show their possible range.':
@@ -373,14 +422,11 @@
     if ($('plot').hasPointerCapture(e.pointerId)) point(e);
   });
   $('reset').addEventListener('click',()=>{
-    runs.forEach((r,i)=>{ tokens[i]++; loaded[i]=false; runs[i]=latency.read(recordings[i]); });
     floor=0;
     $('full').checked=false;
-    $('error').textContent='';
     budget=10000;
-    runs.forEach((r,i)=>{frontiers[i]=latency.streakBudgets(r)});
-    rescale(true);
-    plan(3);
+    allowance=3;
+    choosePair(0);
   });
   $('export').addEventListener('click',()=>{
     const a = document.createElement('a');

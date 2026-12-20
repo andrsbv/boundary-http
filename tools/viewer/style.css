@@ -225,3 +225,30 @@ header nav{font:15px var(--text-face)}
 .orderControl input{flex:1;min-width:0;accent-color:var(--b);height:34px;cursor:pointer}
 #orderTime{font:14px var(--mono);min-width:6.7em;text-align:right}
 #orderReset:disabled{visibility:hidden}
+
+.pairTop{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin:26px 0 10px}
+.pairTop h3{font:700 17px var(--text-face);margin:0}
+.pairTop span,#order #pairNote{font-size:14px;color:var(--muted)}
+#pairs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#pairs button{height:102px;display:grid;grid-template-rows:auto 44px auto;justify-items:center;align-items:end;font:13px/1.2 var(--mono);padding:6px 2px;border-color:var(--edge);min-width:0}
+#pairs i{width:65%;max-width:50px;background:#a2bbca}
+#pairs [aria-pressed=true]{outline:1px solid var(--b);outline-offset:-1px;color:var(--b);background:var(--display)}
+#pairs button:focus-visible{outline:3px solid white;outline-offset:1px}
+#pairs [aria-pressed=true] i{background:var(--b)}
+#pairs b{font-size:17px}
+#pairs button:hover{border-color:var(--b)}
+#orderStats .orderRow dl{grid-template-columns:1.2fr 1fr 1fr 1fr .65fr 1fr 1.2fr;align-items:end}
+#orderStats .orderRow dt{line-height:1.25}
+#orderStats .orderRow dd{font-size:clamp(14px,1.3vw,18px)}
+#order p b{color:var(--text)}
+@media(max-width:1000px){#orderStats .orderRow dl{grid-template-columns:1.25fr 1fr 1fr 1fr}}
+@media(max-width:660px){
+ #orderStats .orderRow dl{grid-template-columns:1.04fr 1fr}
+ #orderStats .orderRow dl div:last-child{grid-column:span 2}
+ #orderStats .orderRow + .orderRow{border-top:1px solid var(--edge)}
+ #pairs{gap:3px}
+ #pairs button{font-size:11px;height:102px;align-items:start}
+ #pairs i{align-self:end}
+ #pairs b{align-self:end;font-size:14px}
+}
+@media(max-width:390px){#pairs button{height:116px;grid-template-rows:31px 44px auto}}

@@ -42,7 +42,9 @@ No external security audit, coverage-guided fuzzing, ThreadSanitizer run, long-d
 
 ## Latency explorer
 
-[Open the latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html). The two included JSON recordings use the optimized build with the same binary digest, four workers, a pending queue of 128 and a 4,096-byte response. Both ran on the same shared host, sequentially, with four client threads first. Each run includes 1,000 measured requests after 25 warmups.
+The [six later pairs](bursts.md) use a separate build and alternate which concurrency runs first. The original pair below remains the default.
+
+[Open the latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html). The two original JSON recordings use the optimized build with the same binary digest, four workers, a pending queue of 128 and a 4,096-byte response. Both ran on the same shared host, sequentially, with four client threads first. Each run includes 1,000 measured requests after 25 warmups.
 
 | Client threads | Median | p95 | Maximum | Over 10 ms |
 | --- | ---: | ---: | ---: | ---: |

@@ -76,7 +76,11 @@
       <button id="orderReset">Use 10 ms</button></div>
     <p>Keep the number of misses fixed and give every placement equal weight. What fraction of orders contain a streak at least as long as the one recorded?</p>
     <label class="orderControl"><span>Deadline</span><input id="orderSlider" type="range" min="0" step="1" aria-label="Deadline for comparing order"><output id="orderTime" for="orderSlider"></output></label>
+    <div class="pairTop"><h3>Longest streak with 24 clients</h3><span>Choose a pair to replay both recordings</span></div>
+    <div id="pairs" role="group" aria-label="Published pairs of 4 and 24 clients"></div>
+    <p id="pairNote" role="status"></p>
     <div id="orderStats"></div>
+    <p>Each burst is one uninterrupted group of misses. <b>Few bursts</b> counts the share of orders with that many bursts or fewer. <b>Same burst count</b> keeps the number of bursts fixed too, then compares the longest streak. <a href="https://github.com/andrsbv/boundary-http/blob/main/docs/bursts.md">See the six repeats and formulas</a></p>
     <div class="line">
       <p id="orderNote"></p>
       <button id="orderDownload">Export order counts</button>
@@ -105,7 +109,7 @@
   </section>
   <div class="more">
     <details><summary>Compare your own runs</summary>
-      <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab. Links to a view are available only for the two built-in recordings.</p>
+      <p>From the <a href="https://github.com/andrsbv/boundary-http#run-it">project root</a> on Linux, build the server and record a loopback run. Use Load A or Load B to replace one series. Files stay in this tab. Links to a view are available only for the built-in pairs.</p>
       <pre>make
 python3 tools/benchmark.py --concurrency 8 --samples &gt; run.json</pre>
       <p>Load up to 100,000 measurements per run, 4 MiB per file and 60 seconds per sample. The viewer recalculates percentiles from the samples and accepts no remote URLs.</p>
@@ -115,9 +119,10 @@ python3 tools/benchmark.py --concurrency 8 --samples &gt; run.json</pre>
       <p>Each median averages the middle pair for an even sample count. The 95th and 99th percentiles use nearest rank. Measurements include Python client time, a fresh TCP connection and a verified response. CSV rows use submission order within each run.</p>
     </details>
   </div>
-  <footer>The included recordings use the same locally built binary and 4 KiB payloads. Each request ran over loopback after 25 warmups. Shared host scheduling, client overhead and the order of runs affect the results. These measurements describe two runs on one machine.
-    <nav><a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c4.json">4 clients</a>
-    <a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c24.json">24 clients</a></nav>
+  <footer>Each pair uses one locally built binary and 4 KiB payloads. Each request ran over loopback after 25 warmups. Shared host scheduling, client overhead and the order of runs affect the results. Each pair compares two runs on a shared machine.
+    <nav><a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c4.json">Original A</a>
+    <a href="https://github.com/andrsbv/boundary-http/blob/main/docs/traces/c24.json">Original B</a>
+    <a href="https://github.com/andrsbv/boundary-http/tree/main/docs/traces/pairs">Six more pairs</a></nav>
   </footer>
 </main>
 <script>@@SCRIPT@@</script>
