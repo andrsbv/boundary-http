@@ -11,7 +11,7 @@
 <body>
 <header><div class="wrap line">
   <a class="brand" href="https://github.com/andrsbv/boundary-http"><svg width="28" height="24" viewBox="0 0 28 24" stroke="currentColor" stroke-width="3" fill="none" aria-hidden="true"><path d="M1 20h8V4h9v16h9M1 12h26" stroke-dasharray="52 5 1 2"/></svg>Boundary HTTP</a>
-  <nav><a href="#streaks">Burst limits</a><a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark</a><a href="https://andrsbv.github.io/andrsbv/#boundary">Portfolio</a></nav>
+  <nav><a href="#order">Order</a><a href="#streaks">Burst limits</a><a href="https://github.com/andrsbv/boundary-http/blob/main/tools/benchmark.py">Benchmark</a><a href="https://andrsbv.github.io/andrsbv/#boundary">Portfolio</a></nav>
 </div></header>
 <main class="wrap">
   <div class="line intro"><div>
@@ -71,6 +71,18 @@
     <div id="lane0"></div><div id="lane1"></div>
     <p>Raised marks exceeded the budget. Each column shows its slowest request. The marker reads an individual submission. These are two separate runs, each scaled to its own length.</p>
   </div>
+  <section id="order" aria-labelledby="order-title">
+    <div class="line"><h2 id="order-title">Could the same misses form a shorter streak?</h2>
+      <button id="orderReset">Use 10 ms</button></div>
+    <p>Keep the number of misses fixed and give every placement equal weight. What fraction of orders contain a streak at least as long as the one recorded?</p>
+    <label class="orderControl"><span>Deadline</span><input id="orderSlider" type="range" min="0" step="1" aria-label="Deadline for comparing order"><output id="orderTime" for="orderSlider"></output></label>
+    <div id="orderStats"></div>
+    <div class="line">
+      <p id="orderNote"></p>
+      <button id="orderDownload">Export order counts</button>
+    </div>
+    <p>Submission order can reflect concurrent scheduling. This reference cannot identify a cause or predict a future run. <a href="https://github.com/andrsbv/boundary-http/blob/main/docs/order.md">Check the calculation</a></p>
+  </section>
   <section class="planner" id="streaks" aria-labelledby="streak-title">
     <div class="line">
       <h2 id="streak-title">How much time prevents a burst of misses?</h2>

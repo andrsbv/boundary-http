@@ -108,6 +108,42 @@ const latency = (() => {
     if (!distance) { countA=within(a,0); countB=within(b,0); }
     return {us, countA, countB, pp:100*distance/(a.n*b.n)};
   }
+  // Count binary orders with a longest miss streak >= length. A trace has
+  // n-m+1 gaps around its on-time requests. For j specified gaps containing
+  // at least length misses, the remaining placements number C(n-jL,m-jL).
+  // BigInt keeps the alternating sum exact even when terms almost cancel.
+  function orderReference(n,m,length) {
+    if(!Number.isSafeInteger(n)||n<1||n>100000||!Number.isSafeInteger(m)||m<0||m>n||
+        !Number.isSafeInteger(length)||length<0||length>n)throw Error("Invalid streak counts");
+    const gaps=n-m+1, minimum=Math.ceil(m/gaps);
+    if(n>4096)return {minimum,maximum:m,reference:null};
+    let total=1n;
+    for(let k=1;k<=Math.min(m,n-m);k++)total=total*BigInt(n-k+1)/BigInt(k);
+    let hits=length<=minimum?total:0n;
+    if(length>minimum){
+      let ways=total, choose=1n, removed=0;
+      for(let j=1;j<=gaps&&j*length<=m;j++){
+        choose=choose*BigInt(gaps-j+1)/BigInt(j);
+        while(removed<j*length){
+          ways=ways*BigInt(m-removed)/BigInt(n-removed);
+          removed++;
+        }
+        hits+=(j%2?1n:-1n)*choose*ways;
+      }
+    }
+    return {minimum,maximum:m,reference:{at_least:String(hits),all:String(total)}};
+  }
+
+  function orderPercent({at_least,all}) {
+    const hits=BigInt(at_least), total=BigInt(all);
+    if(hits===0n)return '0%';
+    if(hits===total)return '100%';
+    const value=Number((1000000n*hits+total/2n)/total);
+    if(value<=1&&hits*1000000n<total)return '<0.0001%';
+    if(value>=1000000)return '>99.9999%';
+    return (value/10000).toFixed(4)+'%';
+  }
+
   function settings(params) {
     const integer=(key,max,fallback)=>{
       const text=params.get(key);
@@ -117,6 +153,6 @@ const latency = (() => {
     return {us:integer('us',60000,10000),floor:[95,99].includes(floor)?floor:0,
             full:params.get('full')==='1',streak:integer('streak',1000,3)};
   }
-  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap, settings};
+  return {read, within, csv, cover, raster, streakBudgets, adjacent, height, widestGap, settings, orderReference, orderPercent};
 })();
 if (typeof module !== 'undefined') module.exports = latency;

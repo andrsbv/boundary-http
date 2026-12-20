@@ -10,6 +10,8 @@ A C++20 HTTP server for Linux with an epoll reactor, a bounded file worker pool 
 
 The [latency explorer](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html) opens two recordings of the same binary. With four client threads, 3 of 1,000 requests missed that budget. With 24, 453 missed it. Move the time limit or select **99%** to find the smallest budget covering that share of requests in each recording. At 10 ms, jump to the longest streak in B. Submissions 157 through 171 all ran late. Inspect individual requests with the arrow keys or export their times as CSV. These are individual loopback runs on a shared machine.
 
+[**Hold the miss count fixed**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?us=10000#order). The 24-client run had 15 consecutive misses starting at request 157. Only 0.3340% of uniformly reordered placements with the same miss count would have a streak that long or longer. [Derivation and exact results](docs/order.md) explain the ordering assumption and why this cannot establish a cause. Use [tools/streaks.py](tools/streaks.py) on any binary sequence without installing dependencies.
+
 [**Find a budget for consecutive misses**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html#streaks). Allow three late submissions in a row. The minimum across these two runs is **20.518 ms**. Reduce it by one microsecond and requests 164 through 167 in B all miss. [Algorithm and checks](docs/verification.md#minimum-budget-for-a-run-of-misses)
 
 [**Jump to widest gap**](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?us=3200) finds the earliest deadline with the largest difference in completion rates. At 3.200 ms, 983 of 1,000 requests in A finished on time, compared with 59 in B. The 92.4 percentage point gap describes these recordings. The calculation counts tied observations together and works with unequal sample sizes.
@@ -37,7 +39,7 @@ The client checks the HTTP status and compares the whole body on every request. 
 | A descriptor is closed and reused | Connection generations prevent late work from reaching the new client |
 | A run appears fast | The loopback benchmark checks response status and every response body |
 
-The repository includes 24 black-box socket tests, two benchmark tests, 51 core checks, raw latency recordings and reproducible verification commands below.
+The repository includes 24 black-box socket tests, two benchmark tests, three order-reference tests, 51 core checks, raw latency recordings and reproducible verification commands below.
 
 C++20 · Linux · Standard library + Linux APIs · MIT · Experimental 0.1.0
 

@@ -58,6 +58,7 @@
     return reset=>{
       streak=latency.raster(runs[i],budget,Math.max(1,Math.floor(c.clientWidth)));
       controls[i].longest=streak.length;
+      controls[i].first=streak.length?streak.start+1:null;
       jump.disabled=!streak.length;
       jump.textContent=streak.length?'Longest · '+int(streak.length):'No misses';
       select(reset?0:index);
@@ -129,6 +130,54 @@
     reportStreaks();
   }
 
+  const orderRows=[];
+  for(const name of names){
+    const record=document.createElement('dl');
+    const fields=['Misses','Longest streak','Possible range','Share of orders'].map(label=>{
+      const block=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd');
+      dt.textContent=label;
+      block.append(dt,dd);
+      record.append(block);
+      return dd;
+    });
+    const row=document.createElement('div'), id=document.createElement('strong');
+    row.className='orderRow';
+    id.textContent=name;
+    row.append(id,record);
+    $('orderStats').append(row);
+    orderRows.push(fields);
+  }
+  let orderReport=[];
+  function compareOrder(){
+    $('orderSlider').max=limit;
+    $('orderSlider').value=budget;
+    $('orderSlider').setAttribute('aria-valuetext',ms(budget));
+    $('orderTime').textContent=ms(budget);
+    $('orderReset').disabled=limit<10000;
+    orderReport=runs.map((run,i)=>{
+      const m=run.n-latency.within(run,budget), longest=controls[i].longest;
+      const stats=latency.orderReference(run.n,m,longest);
+      const [misses,observed,range,share]=orderRows[i];
+      misses.textContent=int(m)+' / '+int(run.n);
+      observed.textContent=int(longest);
+      range.textContent=stats.minimum===stats.maximum?int(m):int(stats.minimum)+'–'+int(m);
+      share.textContent=stats.reference?latency.orderPercent(stats.reference):'Over 4,096';
+      return {run:names[i],deadline_us:budget,n:run.n,misses:m,longest,
+              first_start:controls[i].first,...stats};
+    });
+    $('orderNote').textContent=(orderReport.some(r=>!r.reference)?
+      'Exact shares are available up to 4,096 requests per run. Larger runs still show their possible range.':
+      'The export includes the exact numerator and denominator for each run.');
+  }
+  $('orderSlider').oninput=()=>update($('orderSlider').valueAsNumber);
+  $('orderReset').onclick=()=>update(10000);
+  $('orderDownload').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(orderReport,null,2)+'\n'],{type:'application/json'}));
+    a.download='order-'+budget+'us.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  };
   function update(us, reset=false) {
     $('error').textContent='';
     budget = Math.min(limit, Math.max(0, Math.round(us)));
@@ -157,6 +206,7 @@
       return int(run.n-count);
     });
     reportStreaks();
+    compareOrder();
     $('scaleInfo').textContent = below.length ? below.join(' + ')+' below '+floor+'%' :
       'Vertical range '+floor+'–100%';
     $('summary').textContent = 'Misses at ' + ms(budget) + '     A ' + late[0] + '   /   B ' + late[1];

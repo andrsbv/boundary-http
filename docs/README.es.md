@@ -2,6 +2,16 @@
 
 Un laboratorio de sistemas en C++20 para entender cómo funciona un servidor HTTP en Linux: reactor `epoll`, sockets no bloqueantes, pool de workers, control de carga y acceso a archivos por descriptores.
 
+## ¿Qué cambia si se reordenan los mismos retrasos?
+
+[Explora las rachas](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?us=10000#order). Con 24 clientes, 453 de las 1.000 solicitudes superaron los 10 ms. La racha más larga empezó en la solicitud 157 y duró 15 solicitudes. Solo el 0,3340 % de las distribuciones posibles de esos 453 retrasos tiene una racha igual o mayor si todas las posiciones son equiprobables. Con cuatro clientes la racha máxima fue de una solicitud.
+
+El cálculo usa el orden de envío al ejecutor. Las solicitudes concurrentes pueden finalizar en otro orden. Esta referencia describe las dos grabaciones y no identifica la causa. [Consulta el método](order.md) o reproduce el cálculo con Python desde la raíz del proyecto.
+
+```sh
+python3 tools/streaks.py --us 10000 docs/traces/c4.json docs/traces/c24.json
+```
+
 ```bash
 make
 ./build/boundary-http --root www --port 8080

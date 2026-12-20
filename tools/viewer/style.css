@@ -197,3 +197,31 @@ header nav{font:15px var(--text-face)}
 :focus-visible{outline-color:var(--b)}
 @media(max-width:560px){.intro p{font-size:15px}.separation{gap:0}.meter span:first-child{font-size:13px}}
 #readingLink{font-size:14px;padding-block:9px}
+
+#order{padding:24px 0;margin:18px 0 12px}
+#order h2{font-size:21px;letter-spacing:-.025em}
+#order p{color:var(--muted);line-height:1.55;max-width:84ch;margin:9px 0}
+#order .line{flex-wrap:wrap;gap:10px 22px}
+#orderStats{margin:18px 0;background:var(--display);padding:5px 18px}
+.orderRow{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;padding:12px 0}
+.orderRow+div{color:var(--b)}
+.orderRow strong{font:700 20px var(--text-face)}
+.orderRow dl{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:14px;margin:0}
+.orderRow dt{color:var(--muted);font-size:14px}
+.orderRow dd{font:clamp(16px,1.45vw,21px)/1.6 var(--mono);margin:2px 0 0;overflow-wrap:anywhere}
+#orderNote{flex:1 1 32ch}
+#order a{color:var(--a)}
+@media(max-width:740px){
+ #orderStats{padding:0 12px}
+ .orderRow{grid-template-columns:24px minmax(0,1fr);align-items:start}
+ .orderRow dl{grid-template-columns:1.12fr 1fr;gap:9px 6px}
+ .orderRow dd{font-size:clamp(13px,3.4vw,17px)}
+ .orderRow dt{font-size:13px}
+ #order h2{font-size:19px}
+ #order .line{justify-content:start}
+}
+
+.orderControl{display:flex;align-items:center;gap:12px;margin:16px 0}
+.orderControl input{flex:1;min-width:0;accent-color:var(--b);height:34px;cursor:pointer}
+#orderTime{font:14px var(--mono);min-width:6.7em;text-align:right}
+#orderReset:disabled{visibility:hidden}

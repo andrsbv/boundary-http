@@ -120,3 +120,36 @@ for (const invalid of ['us=60001&floor=94&full=true&streak=1001','us=-1&floor=x&
   assert.deepEqual(state(invalid),state(''));
 }
 assert.equal(state('us=0').us,0);
+
+// Independent histogram from every placement, including ties and no misses.
+for(let n=1;n<=12;n++){
+  const hist=Array.from({length:n+1},()=>Array(n+1).fill(0));
+  for(let mask=0;mask<2**n;mask++){
+    const bits=mask.toString(2).padStart(n,'0');
+    hist[bits.split('1').length-1][Math.max(...bits.split('0').map(x=>x.length))]++;
+  }
+  for(let m=0;m<=n;m++){
+    const sum=xs=>xs.reduce((a,b)=>a+b,0);
+    for(let l=0;l<=n;l++){
+      const r=stats.orderReference(n,m,l);
+      assert.equal(r.reference.at_least,String(sum(hist[m].slice(l))));
+      assert.equal(r.reference.all,String(sum(hist[m])));
+      assert.equal(r.minimum,hist[m].findIndex(x=>x>0));
+      assert.equal(r.maximum,m);
+    }
+  }
+}
+const planned=require('../docs/traces/order-10000.json');
+planned.forEach((row,i)=>{
+  const r=stats.orderReference(row.n,row.misses,row.longest);
+  assert.equal(r.reference.at_least,row.reference.at_least);
+  assert.equal(r.reference.all,row.reference.all);
+  assert.equal(stats.orderPercent(r.reference),i?'0.3340%':'100%');
+});
+assert.equal(stats.orderReference(4097,4,2).reference,null);
+assert.equal(stats.orderPercent(stats.orderReference(4096,2048,2048).reference),'<0.0001%');
+assert.equal(stats.orderPercent(stats.orderReference(1000,480,2).reference),'>99.9999%');
+for(const values of [[0,0,0],[2,-1,1],[1,2,1],[2,1,1.5],[100001,1,1]]){
+  assert.throws(()=>stats.orderReference(...values));
+}
+console.log('Order reference verified on all 8,190 nonempty binary sequences through length 12 and two recordings.');
