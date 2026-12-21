@@ -16,6 +16,7 @@ struct ParseResult {
 ParseResult parse_request(std::string_view input);
 struct PathResult { int status = 200; std::vector<std::string> parts; };
 PathResult resolve_target(std::string_view target);
+std::string response_headers(int status, std::size_t length, std::string_view type);
 std::string response(int status, std::string_view body, bool head = false,
                      std::string_view type = "text/plain; charset=utf-8");
 std::string error_response(int status, bool head = false);

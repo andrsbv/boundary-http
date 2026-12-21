@@ -203,7 +203,11 @@ class ServerTests(unittest.TestCase):
 
     def test_metrics_are_local_aggregate_counters(self):
         data = json.loads(self.server.request("/_metrics")[2])
-        self.assertEqual(set(data), {"accepted", "active", "responses_sent", "timeouts", "overload_rejections"})
+        self.assertEqual(set(data), {"accepted", "active", "responses_sent", "timeouts", "overload_rejections",
+                                    "body_bytes_limit", "body_bytes_in_use", "body_bytes_peak", "body_rejections"})
+        self.assertEqual(data["body_bytes_limit"], 64 * 1024 * 1024)
+        self.assertLessEqual(data["body_bytes_in_use"], data["body_bytes_peak"])
+        self.assertLessEqual(data["body_bytes_peak"], data["body_bytes_limit"])
         self.assertTrue(all(isinstance(x, int) and x >= 0 for x in data.values()))
 
     def test_descriptors_return_to_baseline_after_churn(self):
@@ -222,7 +226,62 @@ class ServerTests(unittest.TestCase):
     def test_file_size_limit(self):
         with RunningServer(self.root, "--max-file-bytes", "128") as server:
             self.assertEqual(server.request("/binary.dat")[0], 413)
+            self.assertEqual(server.request("/binary.dat", "HEAD")[0], 413)
+            self.assertEqual(json.loads(server.request("/_metrics")[2])["body_rejections"], 0)
             self.assertEqual(server.request()[0], 200)
+
+    def test_budget_at_capacity_and_after_disconnect(self):
+        for spare in (0, 1):
+            with self.subTest(spare=spare):
+                self.check_body_budget(spare)
+
+    def check_body_budget(self, spare):
+        size = 8 * 1024 * 1024
+        with tempfile.TemporaryDirectory() as root:
+            with (Path(root) / "large.bin").open("wb") as f:
+                f.truncate(size)
+            (Path(root) / "tiny.txt").write_bytes(b"x")
+            (Path(root) / "empty").touch()
+            with RunningServer(root, "--max-file-bytes", str(size),
+                               "--max-buffered-bytes", str(size + spare)) as server:
+                def metrics():
+                    return json.loads(server.request("/_metrics")[2])
+
+                # Read just the start of the response. A small receive window
+                # keeps the body in the reactor while the worker serves other files.
+                with socket.socket() as slow:
+                    slow.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1024)
+                    slow.settimeout(3)
+                    slow.connect(("127.0.0.1", server.port))
+                    slow.sendall(b"GET /large.bin HTTP/1.1\r\nHost: x\r\n\r\n")
+                    self.assertEqual(slow.recv(12, socket.MSG_WAITALL), b"HTTP/1.1 200")
+                    self.assertEqual(metrics()["body_bytes_in_use"], size)
+                    status, _, body = server.request("/tiny.txt")
+                    self.assertEqual((status, body), (200, b"x") if spare else (503, b"Service Unavailable\n"))
+                    status, headers, body = server.request("/large.bin", "HEAD")
+                    self.assertEqual((status, int(headers["Content-Length"]), body), (200, size, b""))
+                    self.assertEqual(server.request("/empty")[0], 200)
+                    self.assertEqual(server.request("/_health")[0], 200)
+                    full = metrics()
+                    self.assertEqual(full["body_rejections"], 1 - spare)
+                    self.assertEqual(full["overload_rejections"], 1 - spare)
+                    self.assertEqual(full["body_bytes_peak"], size + spare)
+                    self.assertEqual(full["body_bytes_limit"], size + spare)
+                    self.assertEqual(full["body_bytes_in_use"], size)
+                until = time.monotonic() + 2
+                while metrics()["body_bytes_in_use"] and time.monotonic() < until:
+                    time.sleep(0.01)
+                self.assertEqual(metrics()["body_bytes_in_use"], 0)
+                self.assertEqual(server.request("/tiny.txt")[2], b"x")
+                self.assertEqual(metrics()["body_bytes_in_use"], 0)
+
+    def test_head_skips_body_reservation(self):
+        with RunningServer(self.root) as server:
+            response = server.request("/binary.dat", "HEAD")
+            self.assertEqual(response[0], 200)
+            self.assertEqual(int(response[1]["Content-Length"]), (self.root / "binary.dat").stat().st_size)
+            self.assertEqual(response[2], b"")
+            self.assertEqual(json.loads(server.request("/_metrics")[2])["body_bytes_peak"], 0)
 
     def test_slow_headers_have_absolute_deadline(self):
         with RunningServer(self.root, "--timeout-ms", "200") as server:
@@ -245,6 +304,8 @@ class ServerTests(unittest.TestCase):
                     data = json.loads(server.request("/_metrics")[2])
                     self.assertGreaterEqual(data["timeouts"], 1)
                     self.assertEqual(data["active"], 1)  # metrics request itself
+                    self.assertEqual(data["body_bytes_in_use"], 0)
+                    self.assertEqual(data["body_bytes_peak"], 8 * 1024 * 1024)
 
     def test_connection_cap_and_recovery(self):
         with RunningServer(self.root, "--max-connections", "2", "--timeout-ms", "200") as server:
@@ -266,6 +327,8 @@ class ServerTests(unittest.TestCase):
 
     def test_bad_configuration_and_symlink_root(self):
         for options in (["--threads", "0"], ["--port", "-1"], ["--bind", "not-an-ip"],
+                        ["--max-buffered-bytes", "0"], ["--max-buffered-bytes", "1048575"],
+                        ["--max-buffered-bytes", "4294967296"],
                         ["--root", str(self.root / "escape-dir")], ["--unknown", "1"]):
             with self.subTest(options=options):
                 result = subprocess.run([str(BIN), "--root", str(self.root), *options], capture_output=True, timeout=4)

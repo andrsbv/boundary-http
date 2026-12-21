@@ -15,11 +15,14 @@ Fd& Fd::operator=(Fd&& other) noexcept {
     }
     return *this;
 }
-Files::Files(const std::string& root, std::size_t max_bytes) :
-    root_(::open(root.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)), max_bytes_(max_bytes) {
+Files::Files(const std::string& root, std::size_t max_bytes, std::size_t max_buffered) :
+    root_(::open(root.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)), max_bytes_(max_bytes),
+    budget_(max_buffered) {
+    if (max_buffered < max_bytes)
+        throw std::runtime_error("--max-buffered-bytes must cover --max-file-bytes");
     if (!root_) throw std::runtime_error("document root must be an accessible, non-symlink directory");
 }
-std::string Files::serve(const Request& request) const {
+Output Files::serve(const Request& request) const {
     const bool head = request.method == "HEAD";
     auto target = resolve_target(request.target);
     if (target.status != 200) return error_response(target.status, head);
@@ -36,10 +39,26 @@ std::string Files::serve(const Request& request) const {
     if (::fstat(current.get(), &st) != 0) return error_response(500, head);
     if (!S_ISREG(st.st_mode)) return error_response(403, head);
     if (st.st_size < 0 || static_cast<std::uintmax_t>(st.st_size) > max_bytes_) return error_response(413, head);
-    std::string body(static_cast<std::size_t>(st.st_size), '\0');
+    std::string_view type = "application/octet-stream";
+    const auto& name = target.parts.back();
+    if (name.ends_with(".html")) type = "text/html; charset=utf-8";
+    else if (name.ends_with(".txt")) type = "text/plain; charset=utf-8";
+    else if (name.ends_with(".css")) type = "text/css; charset=utf-8";
+    else if (name.ends_with(".js")) type = "text/javascript; charset=utf-8";
+    else if (name.ends_with(".json")) type = "application/json";
+    const auto size = static_cast<std::size_t>(st.st_size);
+    auto headers = response_headers(200, size, type);
+    if (head) return headers;
+
+    auto reservation = budget_.reserve(size);
+    if (!reservation) return error_response(503);
+    const auto offset = headers.size();
+    Output result(std::move(headers), std::move(reservation));
+    // Read straight into the final response, avoiding a second full-size copy.
+    result.bytes.resize(offset + size);
     std::size_t received = 0;
-    while (received < body.size()) {
-        auto n = ::read(current.get(), body.data() + received, body.size() - received);
+    while (received < size) {
+        auto n = ::read(current.get(), result.bytes.data() + offset + received, size - received);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) return error_response(500, head); // file changed during read
         received += static_cast<std::size_t>(n);
@@ -49,13 +68,6 @@ std::string Files::serve(const Request& request) const {
     ssize_t n;
     do { n = ::read(current.get(), &extra, 1); } while (n < 0 && errno == EINTR);
     if (n != 0) return error_response(500, head);
-    std::string_view type = "application/octet-stream";
-    const auto& name = target.parts.back();
-    if (name.ends_with(".html")) type = "text/html; charset=utf-8";
-    else if (name.ends_with(".txt")) type = "text/plain; charset=utf-8";
-    else if (name.ends_with(".css")) type = "text/css; charset=utf-8";
-    else if (name.ends_with(".js")) type = "text/javascript; charset=utf-8";
-    else if (name.ends_with(".json")) type = "application/json";
-    return response(200, body, head, type);
+    return result;
 }
 }

@@ -26,7 +26,9 @@ The pool's capacity includes queued tasks, active handlers and completed results
 
 The completion queue is protected by the same mutex as the work counter. `eventfd` is a wake-up signal, not the source of truth for completion count. A stale wake-up is harmless; the reactor drains the queue under its lock.
 
-The default limits are four workers, 32 outstanding file tasks, 128 client connections, 16 KiB of request headers and 1 MiB per file. Response bodies are buffered. A conservative memory estimate must account for connection output buffers, outstanding worker results, temporary response construction and allocator overhead; these limits are not a single global memory quota.
+The default limits are four workers, 32 outstanding file tasks, 128 client connections, 16 KiB of request headers and 1 MiB per file. The [shared body budget](body-budget.md) defaults to 64 MiB. A worker reserves the file length before allocating the final response. Moving that response transfers the reservation to the completion queue and then to the reactor. Consuming a task frees its pool slot. The byte charge lasts until the response is destroyed, including when a late completion is discarded. HEAD uses the size from `fstat` without reading file contents.
+
+The budget covers logical file bytes. A memory estimate must also account for headers, control and error responses, unused string capacity, allocator overhead and socket buffers.
 
 ## Shutdown and failure
 

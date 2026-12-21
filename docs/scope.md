@@ -34,11 +34,12 @@ Root ancestors, hard links, bind mounts, device nodes and files deliberately pla
 - Timers are checked between epoll batches with a 50 ms wait interval. Scheduling and processing can make observed expiry later than the nominal deadline.
 - At the connection cap, newly accepted sockets close without an HTTP response. At the worker cap, a parsed file request receives 503.
 - Queued, active and unconsumed completed file work share one bound. Timed-out tasks can continue in workers, but remain counted until their result is consumed.
+- A file over `--max-file-bytes` returns 413. When existing reservations leave too little space for a valid GET, the worker returns 503. The [shared budget](body-budget.md) covers file data from allocation to destruction. HEAD skips the file read, including change detection during reads.
 - Per-response buffering and configurable limits can still consume substantial memory. The process is not hardened against all CPU, memory, kernel-backlog or operating-system exhaustion scenarios.
 - Shutdown has a network drain deadline, not a guaranteed total exit deadline. An in-progress filesystem read cannot be canceled by this mechanism.
 
 ## Observability
 
-`/_health` returns a fixed JSON status. `/_metrics` reports accepted connections, currently active connections (including the metrics request), fully sent responses, timeouts and overload rejections. “Sent” means accepted by the local socket send path, not acknowledged or processed by the client. These counters are process-local and reset on restart.
+`/_health` returns a fixed JSON status. `/_metrics` reports accepted connections, currently active connections (including the metrics request), fully sent responses, timeouts, overload rejections and [file body counters](body-budget.md#metrics). “Sent” means accepted by the local socket send path, not acknowledged or processed by the client. These counters are process-local and reset on restart.
 
 No request paths, Host values, bodies or secrets are logged. Startup prints the configured address and selected port; shutdown prints aggregate counters. Explicitly exposing the listener also exposes these endpoints.
