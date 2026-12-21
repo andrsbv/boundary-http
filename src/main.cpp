@@ -28,6 +28,7 @@ namespace {
 struct Config {
     std::string bind = "127.0.0.1", root = "www";
     unsigned port = 8080, threads = 4, max_connections = 128, max_pending = 32;
+    unsigned max_buffered_bytes = 64 * 1024 * 1024;
     unsigned timeout_ms = 5000, drain_ms = 1000, max_file_bytes = 1024 * 1024;
 };
 unsigned number(std::string_view text, unsigned minimum, unsigned maximum) {
@@ -48,6 +49,7 @@ void usage() {
                  "--timeout-ms 100..60000 absolute deadline per connection stage (5000)\n"
                  "--drain-ms 100..10000   network shutdown grace period (1000)\n"
                  "--max-file-bytes 1..16777216 (1048576)\n"
+                 "--max-buffered-bytes 1..4294967295 (67108864), at least --max-file-bytes\n"
                  "GET/HEAD only. One response per connection. No TLS or authentication.\n";
 }
 enum class Stage { reading, waiting, writing };
@@ -55,7 +57,8 @@ struct Connection {
     Fd fd;
     Stage stage = Stage::reading;
     Clock::time_point deadline;
-    std::string input, output;
+    std::string input;
+    boundary::Output output;
     std::size_t sent = 0;
 };
 class Server {
@@ -80,7 +83,7 @@ class Server {
         ::epoll_ctl(epoll_.get(), EPOLL_CTL_DEL, it->second.fd.get(), nullptr);
         connections_.erase(it);
     }
-    void output(std::uint64_t id, std::string message) {
+    void output(std::uint64_t id, boundary::Output message) {
         auto it = connections_.find(id);
         if (it == connections_.end()) return; // late completion for a closed generation
         auto& c = it->second;
@@ -93,11 +96,16 @@ class Server {
         if (!watch(c.fd.get(), EPOLLOUT | EPOLLRDHUP, id, operation)) close(id);
     }
     std::string metrics() const {
+        const auto body = files_.stats();
         return "{\"accepted\":" + std::to_string(accepted_) +
                ",\"active\":" + std::to_string(connections_.size()) +
                ",\"responses_sent\":" + std::to_string(sent_) +
                ",\"timeouts\":" + std::to_string(expired_) +
-               ",\"overload_rejections\":" + std::to_string(overloaded_) + "}\n";
+               ",\"overload_rejections\":" + std::to_string(overloaded_ + body.rejections) +
+               ",\"body_bytes_limit\":" + std::to_string(body.limit) +
+               ",\"body_bytes_in_use\":" + std::to_string(body.in_use) +
+               ",\"body_bytes_peak\":" + std::to_string(body.peak) +
+               ",\"body_rejections\":" + std::to_string(body.rejections) + "}\n";
     }
     void dispatch(std::uint64_t id, boundary::Request request) {
         const bool head = request.method == "HEAD";
@@ -166,8 +174,9 @@ class Server {
     void write(std::uint64_t id) {
         auto& c = connections_.at(id);
         std::size_t budget = 64 * 1024;
-        while (c.sent < c.output.size() && budget > 0) {
-            auto n = ::send(c.fd.get(), c.output.data() + c.sent, std::min(budget, c.output.size() - c.sent), MSG_NOSIGNAL);
+        const auto& bytes = c.output.bytes;
+        while (c.sent < bytes.size() && budget > 0) {
+            auto n = ::send(c.fd.get(), bytes.data() + c.sent, std::min(budget, bytes.size() - c.sent), MSG_NOSIGNAL);
             if (n < 0 && errno == EINTR) continue;
             if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return;
             if (n <= 0) { close(id); return; }
@@ -175,7 +184,7 @@ class Server {
             c.sent += amount;
             budget -= amount;
         }
-        if (c.sent == c.output.size()) { ++sent_; close(id); }
+        if (c.sent == bytes.size()) { ++sent_; close(id); }
     }
     void drain() {
         signalfd_siginfo info{};
@@ -187,7 +196,8 @@ class Server {
         listener_ = Fd{};
     }
 public:
-    Server(Config config, const sigset_t& mask) : config_(std::move(config)), files_(config_.root, config_.max_file_bytes),
+    Server(Config config, const sigset_t& mask) : config_(std::move(config)),
+        files_(config_.root, config_.max_file_bytes, config_.max_buffered_bytes),
         epoll_(::epoll_create1(EPOLL_CLOEXEC)), signals_(::signalfd(-1, &mask, SFD_NONBLOCK | SFD_CLOEXEC)),
         listener_(::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0)),
         pool_(config_.threads, config_.max_pending, [this](const boundary::Request& request) { return files_.serve(request); }) {
@@ -261,6 +271,8 @@ int main(int argc, char** argv) {
             else if (option == "--max-pending") config.max_pending = number(value, 1, 4096);
             else if (option == "--timeout-ms") config.timeout_ms = number(value, 100, 60000);
             else if (option == "--drain-ms") config.drain_ms = number(value, 100, 10000);
+            else if (option == "--max-buffered-bytes")
+                config.max_buffered_bytes = number(value, 1, std::numeric_limits<unsigned>::max());
             else if (option == "--max-file-bytes") config.max_file_bytes = number(value, 1, 16 * 1024 * 1024);
             else throw std::runtime_error("unknown option; use --help");
         }

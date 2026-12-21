@@ -1,12 +1,17 @@
 #include "boundary/http.hpp"
 #include "boundary/pool.hpp"
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <future>
 #include <iostream>
+#include <limits>
 #include <poll.h>
 #include <random>
+#include <stdexcept>
 #include <string>
+#include <thread>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -18,10 +23,72 @@ void check(bool condition, const char* name) {
 std::string request(std::string headers = "Host: localhost\r\n", std::string target = "/") {
     return "GET " + target + " HTTP/1.1\r\n" + headers + "\r\n";
 }
+
+void check_budget() {
+    using boundary::BodyBudget;
+    using boundary::Output;
+    static_assert(!std::is_copy_constructible_v<Output>);
+    static_assert(std::is_nothrow_move_constructible_v<Output>);
+    static_assert(!std::is_copy_assignable_v<BodyBudget::Reservation>);
+    BodyBudget budget(12);
+    {
+        Output first("body", budget.reserve(4));
+        Output second("contents", budget.reserve(8));
+        check(budget.snapshot().in_use == 12, "exact byte bound allowed");
+        check(!budget.reserve(std::numeric_limits<std::size_t>::max()), "addition cannot wrap");
+        check(bool(budget.reserve(0)), "empty file at capacity");
+        second = std::move(first);
+        check(second.bytes == "body" && budget.snapshot().in_use == 4, "move assignment releases old charge");
+    }
+    check(budget.snapshot().in_use == 0, "moved reservation released once");
+    {
+        // Keep successful reservations alive until every contender has finished.
+        std::array<BodyBudget::Reservation, 8> held;
+        std::promise<void> start;
+        auto go = start.get_future().share();
+        std::vector<std::jthread> threads;
+        for (std::size_t i = 0; i < held.size(); ++i)
+            threads.emplace_back([&, i] {
+                if (go.wait_for(std::chrono::seconds(5)) == std::future_status::ready)
+                    held[i] = budget.reserve(4);
+            });
+        start.set_value();
+        threads.clear(); // join before examining the shared snapshot
+        const auto s = budget.snapshot();
+        check(s.in_use == 12 && s.peak == s.limit, "concurrent reservations respect the cap");
+        check(s.rejections == 6, "one overflow and five contending requests rejected");
+    }
+    check(budget.snapshot().in_use == 0, "all thread reservations released");
+
+    boundary::Pool pool(1, 1, [&](const boundary::Request& req) {
+        Output out("abcdefghijkl", budget.reserve(12));
+        if (req.target == "/fail") throw std::runtime_error("synthetic handler error");
+        return out;
+    });
+    pollfd event{pool.notification_fd(), POLLIN, 0};
+    check(pool.submit({7, {"GET", "/hold"}}) && ::poll(&event, 1, 2000) == 1, "file completed");
+    check(budget.snapshot().in_use == 12, "completion still charged in the pool");
+    {
+        auto completed = pool.take();
+        check(completed.size() == 1 && !budget.reserve(1), "take frees a task slot but keeps the charge");
+        Output socket = std::move(completed.front().output);
+        completed.clear();
+        check(socket.bytes.size() == 12 && budget.snapshot().in_use == 12, "sender owns charge");
+    }
+    check(budget.snapshot().in_use == 0, "sender destruction frees charge");
+    check(pool.submit({8, {"GET", "/fail"}}) && ::poll(&event, 1, 2000) == 1, "exception completed");
+    auto failed = pool.take();
+    check(failed.size() == 1 && failed.front().output.bytes.starts_with("HTTP/1.1 500")
+          && budget.snapshot().in_use == 0, "exception unwinds charge");
+    check(pool.submit({9, {"GET", "/late"}}) && ::poll(&event, 1, 2000) == 1, "late result completed");
+    pool.take().clear();
+    check(budget.snapshot().in_use == 0, "discarding a late result frees its charge");
+}
 }
 int main() {
     using boundary::ParseState;
     using namespace std::chrono_literals;
+    check_budget();
     check(boundary::parse_request(request()).state == ParseState::ready, "GET with host");
     auto valid = request();
     for (std::size_t i = 0; i < valid.size(); ++i)

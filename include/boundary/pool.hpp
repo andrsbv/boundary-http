@@ -10,10 +10,10 @@
 
 namespace boundary {
 struct Task { std::uint64_t id; Request request; };
-struct Completion { std::uint64_t id; std::string output; };
+struct Completion { std::uint64_t id; Output output; };
 class Pool {
     Fd wake_;
-    std::function<std::string(const Request&)> handler_;
+    std::function<Output(const Request&)> handler_;
     std::size_t capacity_, inflight_ = 0;
     std::mutex mutex_;
     std::condition_variable ready_;
@@ -23,7 +23,7 @@ class Pool {
     std::vector<std::thread> threads_;
     void worker();
 public:
-    Pool(std::size_t threads, std::size_t capacity, std::function<std::string(const Request&)> handler);
+    Pool(std::size_t threads, std::size_t capacity, std::function<Output(const Request&)> handler);
     ~Pool();
     Pool(const Pool&) = delete;
     Pool& operator=(const Pool&) = delete;

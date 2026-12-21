@@ -140,7 +140,7 @@ PathResult resolve_target(std::string_view target) {
     return result;
 }
 
-std::string response(int status, std::string_view body, bool head, std::string_view type) {
+std::string response_headers(int status, std::size_t length, std::string_view type) {
     char date[64]{};
     std::time_t now = std::time(nullptr);
     std::tm utc{};
@@ -148,10 +148,14 @@ std::string response(int status, std::string_view body, bool head, std::string_v
     std::strftime(date, sizeof(date), "%a, %d %b %Y %H:%M:%S GMT", &utc);
     std::string out = "HTTP/1.1 " + std::to_string(status) + " " + std::string(reason(status)) + "\r\n";
     out += "Date: " + std::string(date) + "\r\nServer: boundary-http/0.1.0\r\n";
-    out += "Content-Type: " + std::string(type) + "\r\nContent-Length: " + std::to_string(body.size()) + "\r\n";
+    out += "Content-Type: " + std::string(type) + "\r\nContent-Length: " + std::to_string(length) + "\r\n";
     out += "Connection: close\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n";
     if (status == 405) out += "Allow: GET, HEAD\r\n";
     out += "\r\n";
+    return out;
+}
+std::string response(int status, std::string_view body, bool head, std::string_view type) {
+    auto out = response_headers(status, body.size(), type);
     if (!head) out.append(body);
     return out;
 }

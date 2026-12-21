@@ -2,7 +2,22 @@
 
 Un laboratorio de sistemas en C++20 para entender cómo funciona un servidor HTTP en Linux: reactor `epoll`, sockets no bloqueantes, pool de workers, control de carga y acceso a archivos por descriptores.
 
+## ¿Un byte cambia el resultado?
+
+Un cliente deja de leer un archivo de 8 MiB. Con un límite compartido de 8.388.608 bytes, el servidor responde 503 a otro cliente que pide un byte. Al repetir la prueba con un límite de 8.388.609 bytes, responde 200. En ambos casos `HEAD` devuelve la longitud correcta y el servidor recupera el espacio cuando el primer cliente se desconecta.
+
+`--max-buffered-bytes` permite reservar hasta 64 MiB por defecto entre los archivos que los trabajadores leen, las respuestas en cola y las que siguen enviándose. Es un límite de datos de archivos. Las cabeceras, el resto de la memoria del proceso y los búferes del sistema operativo quedan fuera de ese límite.
+
+```sh
+make
+python3 -m unittest discover -s tests -p test_server.py -k budget -v
+```
+
+[Prueba y métricas](body-budget.md) · [Código C++](../include/boundary/budget.hpp)
+
 ## ¿Se repite una racha larga?
+
+Las grabaciones se hicieron antes de incorporar el límite compartido.
 
 [Compara seis nuevas parejas de grabaciones](https://andrsbv.github.io/andrsbv/demos/boundary-latency.html?pair=3&us=10000#order). Selecciona la 3 y luego la 6. Con 24 clientes, hubo 402 y 406 solicitudes fuera del plazo de 10 ms. Aun así, la racha más larga pasó de 14 a 7 solicitudes. Puedes fijar también la cantidad de rachas y descargar los recuentos exactos. [Consulta el método y los datos](bursts.md).
 
